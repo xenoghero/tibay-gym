@@ -20,6 +20,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { auth } from "@/lib/firebase";
 import { useToastQueue } from "@/lib/use-toast-queue";
 import { IconClose, IconSignOut } from "@/components/dashboard/nav-icons";
+import { closeDialog } from "@/components/ui/close-dialog";
 import { FinanceSettings } from "@/components/dashboard/finance-settings";
 import { VoucherSettings } from "./voucher-settings";
 import settingsStyles from "./settings.module.css";
@@ -240,14 +241,14 @@ export function AccountSettingsView() {
         <span className={settingsStyles.pickerChange}>Change<SectionIcon d="M6 9l6 6 6-6" size={16} /></span>
       </button>
       <dialog id="settings-sections-sheet" ref={sheet} className={`${settingsStyles.drawer} ${settingsStyles.sheet}`} aria-labelledby="settings-sheet-title"
-        onClose={() => setSheetOpen(false)}
-        onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); if (event.target === event.currentTarget && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) event.currentTarget.close(); }}>
+        onClose={() => setSheetOpen(false)} onCancel={event => { event.preventDefault(); closeDialog(event.currentTarget); }}
+        onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); if (event.target === event.currentTarget && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) closeDialog(event.currentTarget); }}>
         <div className={settingsStyles.sheetHeader}>
           <h2 id="settings-sheet-title">Settings</h2>
-          <button type="button" aria-label="Close" onClick={() => sheet.current?.close()}><IconClose /></button>
+          <button type="button" aria-label="Close" onClick={() => closeDialog(sheet.current)}><IconClose /></button>
         </div>
         <nav className={settingsStyles.sheetList} aria-label="Settings sections">
-          {SECTIONS.map(({ id, label, hint, icon }) => <a key={id} href={`#${id}`} aria-current={section === id ? "page" : undefined} onClick={() => sheet.current?.close()}>
+          {SECTIONS.map(({ id, label, hint, icon }) => <a key={id} href={`#${id}`} aria-current={section === id ? "page" : undefined} onClick={() => closeDialog(sheet.current)}>
             <span className={settingsStyles.sheetIcon}><SectionIcon d={icon} /></span>
             <span className={settingsStyles.sheetText}><strong>{label}</strong><small>{hint}</small></span>
             {section === id && <span className={settingsStyles.sheetCheck}><SectionIcon d="M5 12l5 5 9-10" /></span>}
@@ -310,7 +311,7 @@ export function AccountSettingsView() {
             <form
               id="rs-set-password-panel"
               onSubmit={handleChangePassword}
-              className="rs-set-panel"
+              className="rs-set-panel rs-reveal"
               style={panelStyle}
             >
               <div style={fieldGroup}>
@@ -423,7 +424,7 @@ export function AccountSettingsView() {
       </div>
       {toast && (
         <div className="rs-set-toast" style={toastWrap}>
-          <div style={toastInner}>
+          <div key={toast} className="rs-toast" style={toastInner}>
             <span style={toastDot} />
             {toast}
           </div>

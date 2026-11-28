@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+// React detects animation support at import time; jsdom needs the event shim.
+vi.hoisted(() => {
+  if (!window.AnimationEvent) Object.defineProperty(window, "AnimationEvent", { value: window.Event, configurable: true });
+});
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("@/lib/auth/auth-context", () => ({ useAuth: () => ({ user: admin }) }));
@@ -30,6 +34,8 @@ it("edits the fixed GCash details and preserves leading zeroes", async () => {
   await act(async () => { fireEvent.submit(within(dialog).getByRole("button", { name: "Save GCash details" }).closest("form")!); });
   expect(saved).toMatchObject({ revision: 0, accounts: [{ kind: "gcash", name: "GCash", accountHolder: "Tibay Gym", accountNumber: "09171234567", enabled: true, qrImage: null }] });
   expect(screen.getByText("09171234567")).toBeTruthy();
+  expect(dialog.getAttribute("data-closing")).toBe("true");
+  fireEvent.animationEnd(screen.getByRole("dialog"));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 

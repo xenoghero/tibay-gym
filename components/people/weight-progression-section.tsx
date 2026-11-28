@@ -3,7 +3,8 @@
 import { FormInput } from "@/components/ui/form-input";
 
 import { LoadingSkeleton } from "@/components/ui/skeleton";
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { cancelDialog, closeDialog } from "@/components/ui/close-dialog";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   createWeightEntry,
   deleteWeightEntry,
@@ -316,7 +317,7 @@ export function WeightProgressionSection({
       )}
 
       {pending?.kind === "edit" && (
-        <ModalShell onCancel={() => { if (!busy) { setFormError(null); setPending(null); } }}>
+        <ModalShell busy={busy} onCancel={() => { setFormError(null); setPending(null); }}>
           <h3 style={modalHeadingStyle}>Correct this measurement?</h3>
           <p style={modalCopyStyle}>Update the weight or date below, then confirm the correction. The chart and summaries will be recalculated.</p>
           <div className="rs-weight-edit-fields" style={modalFieldsStyle}>
@@ -330,16 +331,16 @@ export function WeightProgressionSection({
             </label>
           </div>
           {formError && <p role="alert" style={errorStyle}>{formError}</p>}
-          <ModalActions busy={busy} confirmLabel="Save correction" onCancel={() => { setFormError(null); setPending(null); }} onConfirm={() => void confirmEdit()} />
+          <ModalActions busy={busy} confirmLabel="Save correction" onConfirm={() => void confirmEdit()} />
         </ModalShell>
       )}
 
       {pending?.kind === "delete" && (
-        <ModalShell onCancel={() => { if (!busy) { setFormError(null); setPending(null); } }}>
+        <ModalShell busy={busy} onCancel={() => { setFormError(null); setPending(null); }}>
           <h3 style={modalHeadingStyle}>Delete this measurement?</h3>
           <p style={modalCopyStyle}>Permanently delete {pending.entry.weightKg.toFixed(1)} kg from {formatLongDate(pending.entry.measuredAt)} for {personName}. The chart and summaries will be recalculated. This can&apos;t be undone.</p>
           {formError && <p role="alert" style={errorStyle}>{formError}</p>}
-          <ModalActions busy={busy} destructive confirmLabel="Delete measurement" onCancel={() => { setFormError(null); setPending(null); }} onConfirm={() => void confirmDelete()} />
+          <ModalActions busy={busy} destructive confirmLabel="Delete measurement" onConfirm={() => void confirmDelete()} />
         </ModalShell>
       )}
     </section>
@@ -391,12 +392,24 @@ function WeightChart({ entries }: { entries: WeightEntry[] }) {
   );
 }
 
-function ModalShell({ children, onCancel }: { children: React.ReactNode; onCancel: () => void }) {
-  return <div role="presentation" style={overlayStyle} onClick={onCancel}><div role="dialog" aria-modal="true" style={modalStyle} onClick={(event) => event.stopPropagation()}>{children}</div></div>;
+/** Modal <dialog>: Escape, the backdrop and Cancel (cancelDialog) animate out, then call onCancel. */
+function ModalShell({ children, busy, onCancel }: { children: React.ReactNode; busy: boolean; onCancel: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const trigger = document.activeElement as HTMLElement | null;
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => { dialog.close(); trigger?.focus(); };
+  }, []);
+  return <dialog ref={ref} className="rs-dialog rs-modal"
+    onCancel={(event) => { event.preventDefault(); if (!busy) closeDialog(event.currentTarget, onCancel); }}
+    onClick={(event) => { if (event.target === event.currentTarget && !busy) closeDialog(event.currentTarget, onCancel); }}>
+    <div style={modalStyle}>{children}</div>
+  </dialog>;
 }
 
-function ModalActions({ busy, confirmLabel, destructive = false, onCancel, onConfirm }: { busy: boolean; confirmLabel: string; destructive?: boolean; onCancel: () => void; onConfirm: () => void }) {
-  return <div style={modalActionsStyle}><button type="button" disabled={busy} onClick={onCancel} style={cancelButtonStyle}>Cancel</button><button type="button" disabled={busy} onClick={onConfirm} style={{ ...confirmButtonStyle, background: destructive ? "var(--rs-accent)" : "var(--rs-fg)", color: destructive ? "var(--rs-on-accent)" : "var(--rs-bg)" }}>{busy ? "Saving…" : confirmLabel}</button></div>;
+function ModalActions({ busy, confirmLabel, destructive = false, onConfirm }: { busy: boolean; confirmLabel: string; destructive?: boolean; onConfirm: () => void }) {
+  return <div style={modalActionsStyle}><button type="button" disabled={busy} onClick={cancelDialog} style={cancelButtonStyle}>Cancel</button><button type="button" disabled={busy} onClick={onConfirm} style={{ ...confirmButtonStyle, background: destructive ? "var(--rs-accent)" : "var(--rs-fg)", color: destructive ? "var(--rs-on-accent)" : "var(--rs-bg)" }}>{busy ? "Saving…" : confirmLabel}</button></div>;
 }
 
 const sectionStyle: CSSProperties = { border: "1px solid var(--rs-line)", borderRadius: 10, overflow: "hidden" };
@@ -435,8 +448,7 @@ const deleteButtonStyle: CSSProperties = { ...rowButtonStyle, color: "var(--rs-a
 const emptyStyle: CSSProperties = { padding: "38px 20px", textAlign: "center" };
 const emptyHeadingStyle: CSSProperties = { display: "block", fontFamily: displayFont, fontSize: 20, textTransform: "uppercase" };
 const emptyTextStyle: CSSProperties = { margin: "6px 0 0", color: "var(--rs-muted)", fontSize: 13 };
-const overlayStyle: CSSProperties = { position: "fixed", inset: 0, zIndex: 60, display: "grid", placeItems: "center", padding: 22, background: "rgba(10, 10, 10, .58)" };
-const modalStyle: CSSProperties = { width: "100%", maxWidth: 450, padding: 25, border: "1px solid var(--rs-line)", borderRadius: 12, background: "var(--rs-bg)", boxShadow: "0 30px 80px rgba(10, 10, 10, .28)" };
+const modalStyle: CSSProperties = { padding: 25, border: "1px solid var(--rs-line)", borderRadius: 12, background: "var(--rs-bg)", boxShadow: "0 30px 80px rgba(10, 10, 10, .28)" };
 const modalHeadingStyle: CSSProperties = { margin: "0 0 8px", fontFamily: displayFont, fontSize: 26, fontWeight: 600, textTransform: "uppercase" };
 const modalCopyStyle: CSSProperties = { margin: "0 0 20px", color: "var(--rs-muted)", fontSize: 14, lineHeight: 1.55 };
 const modalFieldsStyle: CSSProperties = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 };

@@ -6,17 +6,20 @@ import { DAY_END, DAY_START, DURATIONS, MAX_REPEAT_WEEKS, MUSCLES, SLOT_HOURS, S
 import { philippineDate } from "@/lib/finance/rules";
 import { bookableClient, canMark, dateLabel, dayKey, firstName, initials,
   type BookingState, type ScheduleBooking, type ScheduleClient, type ScheduleData } from "./schedule";
+import { closeDialog } from "@/components/ui/close-dialog";
 import s from "./schedule.module.css";
 
 /** A modal <dialog>: a bottom sheet on phones, centred on desktops. Closing (Esc, backdrop, ×) calls onClose. */
 export function Sheet({ title, kicker, top, footer, onClose, children }: { title: string; kicker?: ReactNode; top?: ReactNode; footer?: ReactNode; onClose(): void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const dialog = ref.current; if (dialog && !dialog.open) dialog.showModal?.(); }, []);
-  return <dialog ref={ref} className={s.sheet} aria-labelledby="sheet-title" onClose={onClose} onClick={event => { if (event.target === event.currentTarget) ref.current?.close(); }}>
+  return <dialog ref={ref} className={`rs-dialog ${s.sheet}`} aria-labelledby="sheet-title" onClose={onClose}
+    onCancel={event => { event.preventDefault(); closeDialog(event.currentTarget); }}
+    onClick={event => { if (event.target === event.currentTarget) closeDialog(event.currentTarget); }}>
     <div className={s.sheetBody}>
       <div className={s.sheetHead}>
         <div className={s.sheetHeadText}>{top}{kicker && <p className={s.kicker}>{kicker}</p>}<h2 id="sheet-title">{title}</h2></div>
-        <button type="button" className={s.close} aria-label="Close" onClick={() => ref.current?.close()}>×</button>
+        <button type="button" className={s.close} aria-label="Close" onClick={() => closeDialog(ref.current)}>×</button>
       </div>
       {children}
     </div>
@@ -143,7 +146,7 @@ export function SessionSheet({ data, admin, busy, error, booking, siblings, name
         <button type="button" className={s.exerciseName} aria-expanded={expanded === at} onClick={() => setExpanded(expanded === at ? null : at)} data-done={item.done || undefined}>{item.name}</button>
         <span className={s.setSummary}>{setSummary(item)}</span>
       </div>
-      {expanded === at && <div className={s.setTable}>
+      {expanded === at && <div className={`rs-reveal ${s.setTable}`}>
         {item.sets.length > 0 && <div className={s.setRow} aria-hidden="true"><span>Set</span><span>Reps</span><span>Kg</span><span /></div>}
         {item.sets.map((set, n) => <div key={n} className={s.setRow}>
           <span>{n + 1}</span>
@@ -173,7 +176,7 @@ export function SessionSheet({ data, admin, busy, error, booking, siblings, name
       <button type="button" className={s.link} aria-expanded={timing} onClick={() => setTiming(v => !v)}>Change day or time</button>
       {!booking.mark && <button type="button" className={`${s.link} ${s.dangerLink}`} disabled={busy} onClick={() => void onSend({ action: "cancel", bookingId: booking.id }, "Session cancelled.").then(ok => { if (ok) onBack(); })}>Cancel session</button>}
     </div>}
-    {timing && <div className={s.timeEdit}>
+    {timing && <div className={`rs-reveal ${s.timeEdit}`}>
       <label className={s.field}><span className={s.label}>Day</span><input type="date" value={day} min={admin ? undefined : addManilaDays(data.today, -30)} onChange={event => event.target.value && setDay(event.target.value)} /></label>
       <TimeFields start={start} minutes={length} onStart={setStart} onMinutes={setLength} />
       <button type="button" className={`${s.button} ${s.primary}`} disabled={busy || (day === booking.date && start === booking.start && length === booking.minutes)}
@@ -257,7 +260,7 @@ export function AddSheet({ data, admin, busy, error, date, personId, coachId: pr
         {pick && <span className={s.left}>{pick.row.sessionsLeft}<small>left</small></span>}
         <span className={s.caret} aria-hidden="true">▾</span>
       </button>
-      {listing && <div id="add-client-list" className={s.dropdown}>
+      {listing && <div id="add-client-list" className={`rs-reveal ${s.dropdown}`}>
         <input type="search" className={s.search} aria-label="Search clients" placeholder="Search clients" autoFocus value={query} onChange={event => setQuery(event.target.value)} />
         <div role="radiogroup" aria-label="Clients" className={s.picker}>{ranked.map(({ row, ok, match, why }) => <label key={row.id} className={s.pick} data-disabled={!ok || undefined}>
           <input type="radio" name="add-client" checked={chosen === row.id} disabled={!ok} onChange={() => pickClient(row)} />

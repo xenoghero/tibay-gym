@@ -188,50 +188,51 @@ function FilterSelect<T extends string>({
         <span className={styles.chevron} aria-hidden="true" />
       </button>
 
-      {open && (
-        <div
-          id={listboxId}
-          role="listbox"
-          aria-label={label}
-          className={`${styles.menu} ${
-            align === "end" ? styles.menuEnd : ""
-          }`}
-        >
-          <div className={styles.menuLabel} aria-hidden="true">
-            {label}
-          </div>
-          {options.map((option, index) => {
-            const selected = option.value === value;
-            return (
-              <button
-                key={option.value}
-                ref={(node) => {
-                  optionRefs.current[index] = node;
-                }}
-                type="button"
-                role="option"
-                aria-selected={selected}
-                tabIndex={activeIndex === index ? 0 : -1}
-                className={`${styles.option} ${
-                  selected ? styles.optionSelected : ""
-                }`}
-                onFocus={() => setActiveIndex(index)}
-                onKeyDown={(event) => handleOptionKeyDown(event, index)}
-                onClick={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                  triggerRef.current?.focus();
-                }}
-              >
-                <span>{option.label}</span>
-                <span className={styles.optionMark} aria-hidden="true">
-                  {selected ? "✓" : ""}
-                </span>
-              </button>
-            );
-          })}
+      <div
+        id={listboxId}
+        role="listbox"
+        aria-label={label}
+        data-open={open}
+        aria-hidden={!open}
+        inert={!open}
+        className={`${styles.menu} ${
+          align === "end" ? styles.menuEnd : ""
+        }`}
+      >
+        <div className={styles.menuLabel} aria-hidden="true">
+          {label}
         </div>
-      )}
+        {options.map((option, index) => {
+          const selected = option.value === value;
+          return (
+            <button
+              key={option.value}
+              ref={(node) => {
+                optionRefs.current[index] = node;
+              }}
+              type="button"
+              role="option"
+              aria-selected={selected}
+              tabIndex={activeIndex === index ? 0 : -1}
+              className={`${styles.option} ${
+                selected ? styles.optionSelected : ""
+              }`}
+              onFocus={() => setActiveIndex(index)}
+              onKeyDown={(event) => handleOptionKeyDown(event, index)}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+                triggerRef.current?.focus();
+              }}
+            >
+              <span>{option.label}</span>
+              <span className={styles.optionMark} aria-hidden="true">
+                {selected ? "✓" : ""}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

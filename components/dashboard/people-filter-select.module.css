@@ -99,6 +99,20 @@
   border-radius: 8px;
   background: var(--rs-bg);
   box-shadow: 0 14px 32px color-mix(in srgb, var(--rs-fg) 13%, transparent);
+  /* Stays mounted so it can fade out; visibility keeps it out of reach while closed. */
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  transform-origin: top;
+  visibility: hidden;
+  transition: opacity 0.13s ease-in, transform 0.13s ease-in, visibility 0.13s;
+}
+
+.menu[data-open="true"] {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  /* Visible on the first frame, so the options can take focus as it opens. */
+  transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
 }
 
 .menuEnd {
@@ -173,9 +187,13 @@
   }
 }
 
-@media (prefers-accentuced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   .trigger,
   .chevron {
     transition: none;
+  }
+
+  .menu {
+    transform: none;
   }
 }
