@@ -277,7 +277,7 @@ input[data-form-input]:focus-visible {
   outline-offset: 3px;
 }
 
-@media (prefers-accentuced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   .rs-back-link,
   .rs-back-link svg {
     transition: none;
@@ -376,17 +376,50 @@ input[data-form-input]:focus-visible {
   }
 }
 
+@keyframes rs-fade-out { to { opacity: 0; } }
+
 /* Respect a reduced-motion preference: the sheet still appears, just without
    the slide. */
-@media (prefers-accentuced-motion: reduce) {
-  @keyframes rs-sheet-in {
-    from {
-      transform: translateY(0);
-    }
-    to {
-      transform: translateY(0);
-    }
-  }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes rs-sheet-in { from { transform: none; } }
+}
+
+/* Shared open/close motion for modal <dialog>s. closeDialog()
+   (components/ui/close-dialog.ts) sets data-closing and waits for the exit.
+   Centred dialogs rise and fade; bottom sheets set --rs-dialog-from to a full
+   slide and --rs-dialog-fade to 1. */
+.rs-dialog { --rs-dialog-from: translateY(12px) scale(.97); --rs-dialog-fade: 0; }
+.rs-dialog[open] { animation: rs-dialog-in 260ms cubic-bezier(.22, 1, .36, 1) both; }
+.rs-dialog[open][data-closing] { animation: rs-dialog-out 180ms cubic-bezier(.4, 0, 1, 1) both; }
+.rs-dialog[open]::backdrop { animation: rs-fade-in 260ms ease-out both; }
+.rs-dialog[open][data-closing]::backdrop { animation: rs-fade-out 180ms ease-in both; }
+@keyframes rs-dialog-in { from { opacity: var(--rs-dialog-fade); transform: var(--rs-dialog-from); } }
+@keyframes rs-dialog-out { to { opacity: var(--rs-dialog-fade); transform: var(--rs-dialog-from); } }
+.rs-modal { width: min(440px, calc(100vw - 48px)); max-width: none; margin: auto; padding: 0; border: 0; background: transparent; color: var(--rs-fg); overflow: visible; }
+.rs-modal::backdrop { background: rgb(10 10 10 / .56); }
+
+/* useToastQueue toasts: fade in, hold, and fade out just before its 2800ms
+   timer removes them. */
+.rs-toast { animation: rs-toast 2800ms ease both; }
+@keyframes rs-toast { from { opacity: 0; transform: translateY(8px); } 8%, 92% { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(4px); } }
+@keyframes rs-toast-fade { from, to { opacity: 0; } 8%, 92% { opacity: 1; } }
+
+/* Content that expands in place (panels, inline pickers, status messages)
+   eases in instead of popping. */
+.rs-reveal, p[role="status"], p[role="alert"] { animation: rs-reveal 200ms cubic-bezier(.22, 1, .36, 1); }
+@keyframes rs-reveal { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Native disclosures and <details> menus expand and fade where the browser can
+   animate to auto height; other browsers open them instantly as before. */
+details { interpolate-size: allow-keywords; }
+details::details-content { block-size: 0; opacity: 0; overflow: clip; overflow-clip-margin: 6px; transition: block-size 220ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease, content-visibility 220ms allow-discrete; }
+details[open]::details-content { block-size: auto; opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-dialog { --rs-dialog-from: none !important; --rs-dialog-fade: 0 !important; }
+  .rs-reveal, p[role="status"], p[role="alert"] { animation-name: rs-fade-in; }
+  .rs-toast { animation-name: rs-toast-fade; }
+  details::details-content { transition-property: opacity, content-visibility; }
 }
 
 /* Overview and Statistics are viewport workspaces: their page headers stay
@@ -1279,7 +1312,7 @@ input[data-form-input]:focus-visible {
   }
 }
 
-@media (prefers-accentuced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   .rs-profile-loader-head,
   .rs-profile-loader-card,
   .rs-profile-loader-avatar,
@@ -1948,7 +1981,7 @@ input[data-form-input]:focus-visible {
   transition: transform 140ms ease;
 }
 
-@media (prefers-accentuced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   .rs-set-caret {
     transition: none;
   }
@@ -2121,7 +2154,7 @@ input[data-form-input]:focus-visible {
 .rs-st-finance .rs-st-rangebar :is(button,input), .rs-st-finance .rs-st-thresholds button { min-height: 44px; height: auto; }
 .rs-st-finance .rs-st-subtitle-h { font-family: inherit !important; font-size: 24px !important; text-transform: none !important; letter-spacing: -.025em; }
 .rs-st-finance .rs-st-card h2 { font-family: inherit !important; text-transform: none !important; font-size: 17px !important; letter-spacing: -.02em !important; }
-.rs-report-sheet { border: 1px solid var(--rs-line); border-radius: 16px 16px 0 0; padding: 0; background: var(--rs-panel); color: var(--rs-fg); position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 560px; max-height: 85dvh; overflow-y: auto; }
+.rs-report-sheet { --rs-dialog-from: translateY(100%); --rs-dialog-fade: 1; border: 1px solid var(--rs-line); border-radius: 16px 16px 0 0; padding: 0; background: var(--rs-panel); color: var(--rs-fg); position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 560px; max-height: 85dvh; overflow-y: auto; }
 .rs-report-sheet::backdrop { background: rgb(0 0 0 / .6); }
 .rs-report-sheet-body { display: flex; flex-direction: column; gap: 18px; padding: 12px 20px calc(20px + env(safe-area-inset-bottom)); }
 .rs-report-sheet h2 { font-size: 22px; font-weight: 600; }

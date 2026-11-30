@@ -7,17 +7,20 @@ import { SLOT_HOURS, shortTime, timeLabel } from "@/lib/coaching/bookings";
 import { coachFetch } from "@/app/coach/coach-clients";
 import { bookableClient, dateLabel, dayKey, firstName, muscleText } from "@/app/coach/schedule";
 import { SLOT_NAMES, coachVar, shortPreference, type AdminClient, type AdminData } from "./coaching-admin";
+import { closeDialog } from "@/components/ui/close-dialog";
 import s from "./coaching-admin.module.css";
 
 /** A modal <dialog>: a bottom sheet on phones, centred on desktops. Esc, the backdrop and × all call onClose. */
 function Sheet({ kicker, title, onClose, children }: { kicker: ReactNode; title: string; onClose(): void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const dialog = ref.current; if (dialog && !dialog.open) dialog.showModal?.(); }, []);
-  return <dialog ref={ref} className={s.sheet} aria-labelledby="admin-sheet-title" onClose={onClose} onClick={event => { if (event.target === event.currentTarget) ref.current?.close(); }}>
+  return <dialog ref={ref} className={`rs-dialog ${s.sheet}`} aria-labelledby="admin-sheet-title" onClose={onClose}
+    onCancel={event => { event.preventDefault(); closeDialog(event.currentTarget); }}
+    onClick={event => { if (event.target === event.currentTarget) closeDialog(event.currentTarget); }}>
     <div className={s.sheetBody}>
       <div className={s.sheetHead}>
         <div><p>{kicker}</p><h2 id="admin-sheet-title">{title}</h2></div>
-        <button type="button" className={s.close} aria-label="Close" onClick={() => ref.current?.close()}>×</button>
+        <button type="button" className={s.close} aria-label="Close" onClick={() => closeDialog(ref.current)}>×</button>
       </div>
       {children}
     </div>
@@ -119,7 +122,7 @@ export function ClientSheet({ user, client, coachName, colorOf, onClose, onChang
       <button type="button" className={s.button} onClick={onSwitch}>{client.coachId ? "Switch coach" : "Assign coach"}</button>
       <button type="button" className={s.button} aria-expanded={adjusting} disabled={!holdings.length} onClick={() => setAdjusting(v => !v)}>Adjust</button>
     </div>
-    {adjusting && holdings.length > 0 && <div className={s.adjust}>
+    {adjusting && holdings.length > 0 && <div className={`rs-reveal ${s.adjust}`}>
       {holdings.length > 1 && <label>Sessions to adjust<select value={target || holdings[0].id} onChange={event => setTarget(event.target.value)}>
         {holdings.map(row => <option key={row.id} value={row.id}>{row.topUp ? "Session top-ups" : "Coaching package"} · {row.sessionsLeft} left</option>)}</select></label>}
       <label>Sessions left<input inputMode="numeric" value={left} onChange={event => setLeft(event.target.value)} /></label>

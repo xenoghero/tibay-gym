@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadingSkeleton } from "@/components/ui/skeleton";
+import { cancelDialog, closeDialog } from "@/components/ui/close-dialog";
 import Link from "next/link";
 import {
   useCallback,
@@ -585,7 +586,7 @@ export function PersonProfileView({ personId }: PersonProfileViewProps) {
       />
 
       {modal === "delete" && (
-        <ModalShell onCancel={() => !busy && setModal(null)}>
+        <ModalShell busy={busy} onCancel={() => setModal(null)}>
           <h3 style={modalHeading}>Delete {person.name}&apos;s profile?</h3>
           <p style={modalBody}>
             This permanently removes {person.name}, their entire visit history,
@@ -595,7 +596,7 @@ export function PersonProfileView({ personId }: PersonProfileViewProps) {
           <div style={modalActions}>
             <button
               type="button"
-              onClick={() => setModal(null)}
+              onClick={cancelDialog}
               disabled={busy}
               style={modalCancel}
             >
@@ -614,7 +615,7 @@ export function PersonProfileView({ personId }: PersonProfileViewProps) {
       )}
 
       {modal === "force-close" && openSession && (
-        <ModalShell onCancel={() => !busy && setModal(null)}>
+        <ModalShell busy={busy} onCancel={() => setModal(null)}>
           <h3 style={modalHeading}>
             End {person.name}&apos;s current session?
           </h3>
@@ -624,7 +625,7 @@ export function PersonProfileView({ personId }: PersonProfileViewProps) {
           <div style={modalActions}>
             <button
               type="button"
-              onClick={() => setModal(null)}
+              onClick={cancelDialog}
               disabled={busy}
               style={modalCancel}
             >
@@ -644,8 +645,8 @@ export function PersonProfileView({ personId }: PersonProfileViewProps) {
 
       {modal === "delete-visit" && visitToDelete && (
         <ModalShell
+          busy={busy}
           onCancel={() => {
-            if (busy) return;
             setModal(null);
             setVisitToDelete(null);
           }}
@@ -659,10 +660,7 @@ export function PersonProfileView({ personId }: PersonProfileViewProps) {
           <div style={modalActions}>
             <button
               type="button"
-              onClick={() => {
-                setModal(null);
-                setVisitToDelete(null);
-              }}
+              onClick={cancelDialog}
               disabled={busy}
               style={modalCancel}
             >
@@ -682,7 +680,7 @@ export function PersonProfileView({ personId }: PersonProfileViewProps) {
 
       {toast && (
         <div style={toastWrap}>
-          <div style={toastInner}>
+          <div key={toast} className="rs-toast" style={toastInner}>
             <span style={toastDot} />
             {toast}
           </div>
@@ -706,24 +704,32 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Modal <dialog>: Escape, the backdrop and Cancel (cancelDialog) animate out, then call onCancel. */
 function ModalShell({
   children,
+  busy,
   onCancel,
 }: {
   children: React.ReactNode;
+  busy: boolean;
   onCancel: () => void;
 }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const trigger = document.activeElement as HTMLElement | null;
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => { dialog.close(); trigger?.focus(); };
+  }, []);
   return (
-    <div style={overlayStyle} onClick={onCancel} role="presentation">
-      <div
-        style={modalCardStyle}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-      >
-        {children}
-      </div>
-    </div>
+    <dialog
+      ref={ref}
+      className="rs-dialog rs-modal"
+      onCancel={(e) => { e.preventDefault(); if (!busy) closeDialog(e.currentTarget, onCancel); }}
+      onClick={(e) => { if (e.target === e.currentTarget && !busy) closeDialog(e.currentTarget, onCancel); }}
+    >
+      <div style={modalCardStyle}>{children}</div>
+    </dialog>
   );
 }
 
@@ -1051,19 +1057,7 @@ const visitEmptyText: CSSProperties = {
   maxWidth: "40ch",
 };
 
-const overlayStyle: CSSProperties = {
-  position: "fixed",
-  inset: 0,
-  background: "rgba(10, 10, 10, 0.55)",
-  display: "grid",
-  placeItems: "center",
-  padding: 24,
-  zIndex: 40,
-};
-
 const modalCardStyle: CSSProperties = {
-  width: "100%",
-  maxWidth: 440,
   background: "var(--rs-bg)",
   border: "1px solid var(--rs-line)",
   borderRadius: 12,

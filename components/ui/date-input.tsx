@@ -21,13 +21,17 @@ export function DateInput({ ref, onClick, onKeyDown, onChange, ...props }: Compo
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLInputElement | null>(null);
   const [current, setCurrent] = useState("");
-  const close = useCallback(() => setOpen(false), []);
+  // Closing keeps the popover mounted for its exit animation (as StyledSelect does).
+  const [closing, setClosing] = useState(false);
+  const close = useCallback(() => setClosing(true), []);
+  const finishClose = useCallback(() => { setOpen(false); setClosing(false); }, []);
   const datetime = props.type === "datetime-local";
   const value = props.value === undefined ? current : String(props.value);
   function show() {
     if (!input.current || input.current.matches(":disabled") || input.current.readOnly) return;
     setAnchor(input.current);
     setCurrent(input.current.value);
+    setClosing(false);
     setOpen(true);
   }
   function update(next: string) {
@@ -42,7 +46,7 @@ export function DateInput({ ref, onClick, onKeyDown, onChange, ...props }: Compo
   const min = parse(String(props.min ?? ""));
   const max = parse(String(props.max ?? ""));
   return <>
-    <input {...props} data-form-input data-date-input aria-haspopup="dialog" data-open={open} aria-controls={open ? id : undefined}
+    <input {...props} data-form-input data-date-input aria-haspopup="dialog" data-open={open && !closing} aria-controls={open && !closing ? id : undefined}
       ref={node => { input.current = node; if (typeof ref === "function") ref(node); else if (ref) ref.current = node; }}
       onChange={event => { setCurrent(event.target.value); onChange?.(event); }}
       onClick={event => { onClick?.(event); if (!event.defaultPrevented) { event.preventDefault(); show(); } }}
@@ -50,7 +54,7 @@ export function DateInput({ ref, onClick, onKeyDown, onChange, ...props }: Compo
         onKeyDown?.(event);
         if (!event.defaultPrevented && ((event.altKey && event.key === "ArrowDown") || event.key === "F4")) { event.preventDefault(); show(); }
       }} />
-    {open && !props.disabled && !props.readOnly && anchor && <FieldPopover anchor={anchor} id={id} label="Choose date" onClose={close} wide>
+    {open && !props.disabled && !props.readOnly && anchor && <FieldPopover anchor={anchor} id={id} label="Choose date" onClose={close} closing={closing} onExited={finishClose} wide>
       <div className={styles.calendarHeading}>Choose {datetime ? "date & time" : "date"}</div>
       <DayPicker autoFocus mode="single" selected={parse(value)} defaultMonth={parse(value) ?? min ?? max}
         captionLayout="dropdown" startMonth={min ?? new Date(1900, 0)} endMonth={max ?? new Date(2100, 11)}

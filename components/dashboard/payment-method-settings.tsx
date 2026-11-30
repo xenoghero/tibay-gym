@@ -14,7 +14,7 @@ import paymentStyles from "./payment-method-settings.module.css";
 export function PaymentMethodSettings() {
   const { user } = useAuth();
   const [settings, setSettings] = useState<PaymentSettings | null>(null);
-  const [draft, setDraft] = useState<PaymentAccount | null>(null);
+  const [draft, setDraft] = useState<PaymentAccount | null>(null), [closing, setClosing] = useState(false);
   const [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false), [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const attempt = useRef<{ payload: string; id: string } | null>(null);
@@ -54,7 +54,7 @@ export function PaymentMethodSettings() {
         if (response.status === 409) { await load(); attempt.current = null; throw new Error("Payment settings changed. Your draft is preserved. Review it and save again against the latest settings."); }
         throw new Error("Could not save payment account. Check the details and try again.");
       }
-      setSettings(await response.json()); setDraft(null); attempt.current = null; setMessage("GCash details saved. Customers will see them on their next payment lookup.");
+      setSettings(await response.json()); setClosing(true); attempt.current = null; setMessage("GCash details saved. Customers will see them on their next payment lookup.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save payment account."); }
     finally { setBusy(false); }
   }
@@ -81,10 +81,10 @@ export function PaymentMethodSettings() {
         <figcaption>{account?.qrImage ? "Payment QR" : "Upload a QR in GCash details."}</figcaption>
       </figure>
       <p className={paymentStyles.receiptNote}><IconPayment size={16} /><span>Receipt upload and admin approval required.</span></p>
-      <button className={`${styles.primary} ${paymentStyles.editButton}`} onClick={() => { setMessage(""); setDraft({ ...(account ?? { id: `account_${crypto.randomUUID()}`, kind: "gcash", name: "GCash", accountHolder: "", accountNumber: "", qrImage: null, enabled: true }), name: "GCash", enabled: true }); }}><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="m14 5 5 5M4 20l1-6L16 3a2 2 0 0 1 3 3L8 19l-4 1Z" /></svg>Edit GCash details</button>
+      <button className={`${styles.primary} ${paymentStyles.editButton}`} onClick={() => { setMessage(""); setClosing(false); setDraft({ ...(account ?? { id: `account_${crypto.randomUUID()}`, kind: "gcash", name: "GCash", accountHolder: "", accountNumber: "", qrImage: null, enabled: true }), name: "GCash", enabled: true }); }}><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="m14 5 5 5M4 20l1-6L16 3a2 2 0 0 1 3 3L8 19l-4 1Z" /></svg>Edit GCash details</button>
     </section>}
     {message && !draft && <p className={styles.message} role="status">{message}</p>}
-    {draft && <SettingsDrawer closeLabel="Close payment account drawer" title="Edit GCash details" busy={busy || uploading} closing={false} onExited={() => setDraft(null)} onClose={() => setDraft(null)}>
+    {draft && <SettingsDrawer closeLabel="Close payment account drawer" title="Edit GCash details" busy={busy || uploading} closing={closing} onExited={() => { setDraft(null); setClosing(false); }} onClose={() => setClosing(true)}>
       <form className={styles.editor} onSubmit={event => { event.preventDefault(); void save(); }}><div className={styles.fields}>
         <label>Account holder<input required maxLength={100} value={draft.accountHolder} disabled={busy || uploading} onChange={event => setDraft({ ...draft, accountHolder: event.target.value })} /></label>
         <label>Account / mobile number<FormInput type="tel" inputMode="numeric" required maxLength={100} value={draft.accountNumber} disabled={busy || uploading} onChange={event => setDraft({ ...draft, accountNumber: event.target.value })} /></label>
@@ -92,7 +92,7 @@ export function PaymentMethodSettings() {
         {draft.qrImage && <div className={styles.full}><Image unoptimized src={draft.qrImage} alt={`${draft.name} payment QR preview`} width={240} height={240} className={styles.qrPreview} /><button type="button" disabled={busy || uploading} onClick={() => setDraft({ ...draft, qrImage: null })}>Remove QR image</button></div>}
       </div><p className={styles.sub}>Verify that the QR code and account details belong to the same GCash account. Pending payments keep their submitted details.</p>
       {message && <p className={styles.message} role="status">{message}</p>}
-      <div className={styles.footer}><span className={styles.sub}>{uploading ? "Preparing QR image…" : "Changes apply after saving."}</span><div className={styles.actions}><button type="button" disabled={busy || uploading} onClick={() => setDraft(null)}>Cancel</button><button className={styles.primary} disabled={busy || uploading}>{busy ? "Saving…" : "Save GCash details"}</button></div></div></form>
+      <div className={styles.footer}><span className={styles.sub}>{uploading ? "Preparing QR image…" : "Changes apply after saving."}</span><div className={styles.actions}><button type="button" disabled={busy || uploading} onClick={() => setClosing(true)}>Cancel</button><button className={styles.primary} disabled={busy || uploading}>{busy ? "Saving…" : "Save GCash details"}</button></div></div></form>
     </SettingsDrawer>}
   </section>;
 }

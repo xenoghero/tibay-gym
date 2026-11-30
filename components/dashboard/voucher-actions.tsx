@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { Voucher } from "@/lib/finance/vouchers";
+import { closeDialog } from "@/components/ui/close-dialog";
 import styles from "./settings.module.css";
 
 function ActionsPopup({ code, children, onClose }: {
@@ -18,11 +19,12 @@ function ActionsPopup({ code, children, onClose }: {
     return () => { dialog.close(); trigger?.focus(); };
   }, []);
 
-  return <dialog ref={ref} className={styles.actionsPopup} aria-labelledby={titleId}
-    onCancel={event => { event.preventDefault(); onClose(); }}>
+  // Dismissing animates out; choosing an action closes at once so the next dialog takes over.
+  return <dialog ref={ref} className={`rs-dialog ${styles.actionsPopup}`} aria-labelledby={titleId}
+    onCancel={event => { event.preventDefault(); closeDialog(event.currentTarget, onClose); }}>
     <header className={styles.actionsPopupHeader}>
       <div><p>Voucher actions</p><h2 id={titleId}>{code}</h2></div>
-      <button type="button" aria-label="Close voucher actions" onClick={onClose}>×</button>
+      <button type="button" aria-label="Close voucher actions" onClick={() => closeDialog(ref.current, onClose)}>×</button>
     </header>
     <div className={styles.actionsPopupItems}>{children}</div>
   </dialog>;

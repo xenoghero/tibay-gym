@@ -217,7 +217,7 @@ export function AuditView() {
     <section className={styles.filterSection} aria-label="Audit filters">
       <button className={`${styles.button} ${styles.filterToggle}`} aria-expanded={filtersOpen} aria-controls="audit-filters"
         onClick={() => setFiltersOpen(open => !open)}>Filters {activeCount > 0 && <span className={styles.count}>{activeCount}</span>}<span aria-hidden="true">{filtersOpen ? "−" : "+"}</span></button>
-      <form id="audit-filters" className={`${styles.filters} ${filtersOpen ? styles.filtersOpen : ""}`} onSubmit={applyFilters}>
+      <form id="audit-filters" className={`${styles.filters} ${filtersOpen ? `${styles.filtersOpen} rs-reveal` : ""}`} onSubmit={applyFilters}>
         {(Object.keys(emptyFilters) as Array<keyof Filters>).map(key => <label key={key}>
           <span>{filterLabels[key]}</span>
           <FormInput type={key === "from" || key === "through" ? "date" : "text"}
