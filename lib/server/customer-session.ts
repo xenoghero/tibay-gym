@@ -49,8 +49,8 @@ export async function requireCustomer(request: Request) {
   const session = (await adminDb().doc(`customerSessions/${hash(token)}`).get()).data() as CustomerSession | undefined;
   if (!session || session.scope !== "renewal-and-status" || session.revokedAt !== null || session.expiresAt <= Date.now()) throw new ApiError(401, "customer-session-expired");
   const db = adminDb();
-  const official = (await db.doc(`persons/${session.personId}`).get()).data();
-  const person = official ?? (await db.doc(`unverifiedPersons/${session.personId}`).get()).data();
+  const [officialDoc, pendingDoc] = await Promise.all([db.doc(`persons/${session.personId}`).get(), db.doc(`unverifiedPersons/${session.personId}`).get()]);
+  const official = officialDoc.data(), person = official ?? pendingDoc.data();
   if (!person || person.deletingAt) throw new ApiError(401, "customer-unavailable");
   return { session, person, official: !!official };
 }

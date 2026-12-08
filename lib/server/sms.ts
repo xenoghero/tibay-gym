@@ -91,8 +91,9 @@ export async function runSmsWorker() {
   if (!(await getSmsSettings()).enabled || !smsProviderReady()) return { disabled: true, processed: 0 };
   const db = adminDb();
   // Rotating bounded scan includes accepted messages for delivery polling, without composite indexes.
+  // Finished messages (delivered, failed, cancelled) are skipped, so new ones don't wait behind the whole history.
   const cursorRef = db.doc("smsWorker/scan"), cursor = (await cursorRef.get()).data()?.after;
-  let query = db.collection("smsMessages").orderBy("__name__").limit(10);
+  let query = db.collection("smsMessages").where("status", "in", ["queued", "sending", "uncertain", "accepted", "sent"]).orderBy("__name__").limit(10);
   if (typeof cursor === "string") query = query.startAfter(cursor);
   const rows = await query.get(); let processed = 0;
   for (const row of rows.docs) {

@@ -42,10 +42,11 @@ export async function coachAssignments() {
   const [assignments, coaches] = await Promise.all([db.collection("coachAssignments").get(), db.collection("coaches").get()]);
   const coachOf = new Map(assignments.docs.map(row => [row.id, (row.data() as CoachAssignment).coachId]));
   const names = new Map(coaches.docs.map(row => [row.id, (row.data() as Coach).name]));
-  const rows = await Promise.all([...clients].map(async ([id, current]) => {
-    const person = (await db.doc(`persons/${id}`).get()).data();
+  const entries = [...clients], people = entries.length ? await db.getAll(...entries.map(([id]) => db.doc(`persons/${id}`))) : [];
+  const rows = entries.map(([id, current], index) => {
+    const person = people[index].data();
     return person && !person.deletingAt ? { ...clientView(id, person, { ...current!, coachingExpiresAt: effectiveExpiry(current!.record, Date.now()) }), coachId: coachOf.get(id) ?? null, coachName: names.get(coachOf.get(id) ?? "") ?? null } : null;
-  }));
+  });
   const listed = rows.filter(row => row !== null);
   return { unassigned: listed.filter(row => !row.coachId), assigned: listed.filter(row => row.coachId),
     coaches: coaches.docs.filter(row => (row.data() as Coach).active).map(row => ({ id: row.id, name: (row.data() as Coach).name })) };

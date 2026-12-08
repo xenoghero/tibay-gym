@@ -120,9 +120,11 @@ export async function bookSession(actor: BookingActor, body: Record<string, unkn
   return db.runTransaction(async tx => {
     // Assigning an unassigned client happens in the same transaction, so a refused session leaves them unassigned.
     const commitAssignment = assign && actor.adminId ? await prepareAssignment(tx, db, actor.adminId, personId, coachId) : null;
-    const from = first < today ? first : today;
-    const [rows, todayMarks] = await Promise.all([bookingsBetween(from, addManilaDays(today, AHEAD_DAYS), tx), marksBetween(today, today, tx)]);
-    for (const date of dates) clash(rows, { date, start, minutes }, coachId, personId);
+    // Past walk-in dates read only their own span, not every booking since the first one (up to 10 years back).
+    const past = dates.filter(date => date < today);
+    const [rows, earlier, todayMarks] = await Promise.all([bookingsBetween(today, addManilaDays(today, AHEAD_DAYS), tx),
+      past.length ? bookingsBetween(past[0], past.at(-1)!, tx) : [], marksBetween(today, today, tx)]);
+    for (const date of dates) clash(date < today ? earlier : rows, { date, start, minutes }, coachId, personId);
     const upcoming = open(rows, new Set(todayMarks.map(row => row.bookingId ?? "")), today).filter(row => row.personId === personId).length;
     if (upcoming + weeks > client.sessionsLeft) throw new ApiError(409, "not-enough-sessions");
     commitAssignment?.();
