@@ -34,6 +34,7 @@ This repository uses **tibay-gym**. The default Firebase CLI project is set in
 - [Firebase console](https://console.firebase.google.com/project/tibay-gym/overview)
 - Web app: **Tibay Gym** (`1:542615126141:web:5e9500cbacf35b31703114`)
 - Firestore: `(default)`, Standard edition, Singapore (`asia-southeast1`)
+- Vercel functions: Singapore (`sin1`, set in `vercel.json`) so each Firestore call stays in-region
 - Authentication: email/password
 
 ## Local development
