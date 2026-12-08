@@ -32,6 +32,10 @@ vi.mock("../firebase-admin", () => {
         let writing = false;
         const writes: Array<() => void> = [];
         const tx = {
+          getAll: async (...refs: Array<{ path: string }>) => {
+            if (writing) throw new Error("read after write");
+            return refs.map((r) => ({ data: () => store.data.get(r.path) }));
+          },
           get: async (r: { path: string; field?: string; value?: unknown; where?: unknown }) => {
             if (writing) throw new Error("read after write");
             if (r.where) {
@@ -215,6 +219,14 @@ it("throttles heartbeat writes, expires commands on polling, and returns sanitiz
   expect(await pollCommand(request)).toEqual({ mode: "attendance", pollAfterMs: 60_000 });
   expect(store.data.get(`rfidAssignments/${id}`)?.status).toBe("expired");
   expect(store.data.get("rfidDeviceStatus/entrance-01")).not.toHaveProperty("credentialHash");
+});
+it("answers an idle tap refresh from the authenticated device read, falling back to the transaction when due", async () => {
+  const fresh = { ...device() } as never;
+  store.data.delete("rfidDevices/entrance-01");
+  // No transaction runs: the missing document would otherwise fail the credential check.
+  expect(await pollCommand(request, fresh)).toEqual({ mode: "attendance", pollAfterMs: 60_000 });
+  vi.setSystemTime(now + 60_000);
+  await expect(pollCommand(request, fresh)).rejects.toThrow("unauthorized");
 });
 it("rejects attendance before the next poll, then enforces expiry without background cleanup", async () => {
   await capture((await begin()).assignmentId!);

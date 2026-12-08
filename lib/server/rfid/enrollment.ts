@@ -81,7 +81,12 @@ export async function cancelAssignment(assignmentId: string, actorId = "system")
   });
 }
 
-export async function pollCommand(request: Request) {
+export async function pollCommand(request: Request, seen?: RfidDevice) {
+  // A tap's command refresh usually has nothing to write: no command and a fresh heartbeat.
+  // `seen` was just read and credential-checked by requireDevice, so skip the transaction.
+  if (seen && !seen.activeAssignmentId && seen.lastSeenAt && Date.now() - seen.lastSeenAt.toMillis() < HEARTBEAT_MS) {
+    return { mode: "attendance", pollAfterMs: 60_000 } as const;
+  }
   const db = adminDb();
   let heartbeatWritten = false;
   const result = await db.runTransaction(async (tx) => {

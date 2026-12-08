@@ -42,6 +42,10 @@ vi.mock("./firebase-admin", () => {
             }
             return { data: () => store.data.get(r.path) };
           },
+          getAll: async (...refs: Array<{ path: string }>) => {
+            if (writing) throw new Error("read after write");
+            return refs.map((r) => ({ data: () => store.data.get(r.path) }));
+          },
           delete: (r: { path: string }) => { writing = true; writes.push(() => store.data.delete(r.path)); },
           set: (r: { path: string }, data: Record<string, unknown>) => {
             writing = true; writes.push(() => store.data.set(r.path, data));

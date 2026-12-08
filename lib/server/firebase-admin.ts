@@ -1,7 +1,7 @@
 import "server-only";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { initializeFirestore } from "firebase-admin/firestore";
 import { assertIsolatedFirebase, ISOLATED_FIREBASE_PROJECT } from "@/lib/firebase-isolation";
 
 // Lazy initialization keeps builds independent of production credentials.
@@ -31,5 +31,7 @@ export function adminApp() {
   return initializeApp({ projectId, credential: cert({ projectId, clientEmail, privateKey }) }, "reshape-server");
 }
 
-export const adminDb = () => getFirestore(adminApp());
+// REST skips gRPC channel setup on serverless cold starts; the server never listens to snapshots.
+// Same settings on every call return the one instance.
+export const adminDb = () => initializeFirestore(adminApp(), { preferRest: true });
 export const adminAuth = () => getAuth(adminApp());
