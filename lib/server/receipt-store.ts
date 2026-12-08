@@ -29,6 +29,15 @@ export async function receiptsAvailable() {
   try { const result = await supabaseAdmin().rpc("tibay_receipt_ready"); return !result.error && result.data === true; }
   catch { return false; }
 }
+// Only for deciding whether to offer GCash: uploads still run the uncached check.
+// shortcut: a ready answer is reused for 5 minutes per instance; drop the cache if readiness starts flipping often.
+let receiptsReadyAt = -Infinity;
+export async function receiptsOffered() {
+  if (Date.now() - receiptsReadyAt < 300_000) return true;
+  const ready = await receiptsAvailable();
+  if (ready) receiptsReadyAt = Date.now();
+  return ready;
+}
 export async function uploadDailyReceipt(input: { personId: string; category: unknown; operationId: unknown; expectedAmountMinor: number; bytes: Buffer; registration?: boolean;
   paymentMethod?: PaymentMethod; paymentRevision?: number; kind?: Charge["kind"]; previousRequestId?: string; voucherCode?: string; months?: number; packageId?: string; topUpSessions?: number }) {
   const paymentMethod = input.paymentMethod ?? "gcash";

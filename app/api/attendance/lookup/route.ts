@@ -8,7 +8,7 @@ import { dailyChargeId } from "@/lib/server/daily-charges";
 import { snapshotRate } from "@/lib/finance/rules";
 import type { GymSettings } from "@/lib/finance/contracts";
 import { STALE_SESSION_MS } from "@/lib/server/attendance";
-import { receiptsAvailable } from "@/lib/server/receipt-store";
+import { receiptsOffered } from "@/lib/server/receipt-store";
 import { checkinCoaching, settleDuePackages } from "@/lib/server/coaching";
 
 export const runtime = "nodejs";
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     }
     const settings = (await db.doc("gymSettings/finance").get()).data() as GymSettings | undefined;
     const enabled = settings?.financialCutoverAt && settings.financialCutoverAt <= Date.now();
-    const gcashAvailable = enabled ? await receiptsAvailable() : false;
+    const gcashAvailable = enabled ? await receiptsOffered() : false;
     const options = enabled ? await customerPaymentOptions() : { paymentAccounts: [], paymentRevision: 0 };
     const pricing = enabled ? { dailyRates: { studentDailyMinor: settings.studentDailyMinor, regularDailyMinor: settings.regularDailyMinor,
       studentMonthlyMinor: settings.studentMonthlyMinor ?? null, regularMonthlyMinor: settings.regularMonthlyMinor ?? null, ...options, gcashAvailable } } : {};

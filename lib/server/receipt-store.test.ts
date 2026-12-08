@@ -8,7 +8,7 @@ vi.mock("./supabase", () => ({ supabaseAdmin: () => ({ rpc: mocks.ready, storage
   upsert: async (data: Record<string, unknown>) => { mocks.row ??= data; return { error: null }; },
   select: () => ({ eq: () => ({ single: async () => ({ data: mocks.row, error: null }) }) }),
 }) }) }));
-import { uploadDailyReceipt, receiptsAvailable } from "./receipt-store";
+import { uploadDailyReceipt, receiptsAvailable, receiptsOffered } from "./receipt-store";
 import { DEFAULT_SETTINGS } from "@/lib/finance/rules";
 import { voucherFixture } from "@/tests/voucher-fixture";
 beforeEach(() => { mocks.store = memoryFirestore(); mocks.row = null; vi.stubEnv("SUPABASE_SECRET_KEY", "synthetic-private-test-secret");
@@ -53,6 +53,13 @@ it("keeps GCash unavailable when the schema/security readiness check fails", asy
   expect(await receiptsAvailable()).toBe(false);
   await expect(uploadDailyReceipt(input())).rejects.toMatchObject({ code: "receipt-storage-not-ready" });
   expect(mocks.upload).not.toHaveBeenCalled();
+});
+it("reuses a ready answer when offering GCash, but uploads still check readiness every time", async () => {
+  mocks.ready.mockResolvedValue({ data: true, error: null });
+  expect(await receiptsOffered()).toBe(true);
+  mocks.ready.mockResolvedValue({ data: false, error: null });
+  expect(await receiptsOffered()).toBe(true);
+  await expect(uploadDailyReceipt(input())).rejects.toMatchObject({ code: "receipt-storage-not-ready" });
 });
 it("recovers interrupted metadata/object steps with one stable ID and no raw proof token at rest", async () => {
   mocks.upload.mockResolvedValueOnce({ error: { statusCode: "503" } });

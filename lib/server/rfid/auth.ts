@@ -4,23 +4,42 @@ import { ENTRANCE_DEVICE_ID, type RfidDevice } from "@/lib/rfid/models";
 import { ApiError, bearer } from "./http";
 import { credentialMatches } from "./validation";
 import { throttle } from "./rate-limit";
+import { publicRateLimiter } from "../public-rate-limit";
+
+// The revocation check is a Firebase Auth backend call. Running it at most once a
+// minute per user (per server instance) bounds a revoked or disabled login to that delay.
+const REVOCATION_CHECK_MS = 60_000;
+const revocationCheckedAt = new Map<string, number>();
+let adminConfigCheckedAt = 0;
 
 /** Verifies a Firebase ID token (revocation included) and returns its user ID. */
-export async function verifiedUid(request: Request, scope: string): Promise<string> {
+export async function verifiedUid(request: Request): Promise<string> {
   const token = bearer(request);
-  await throttle(scope, 120);
-  try { return (await adminAuth().verifyIdToken(token, true)).uid; }
-  catch { throw new ApiError(401, "unauthorized"); }
+  let uid: string;
+  try {
+    // Signature and expiry are checked locally against Google's cached keys.
+    uid = (await adminAuth().verifyIdToken(token)).uid;
+    if (Date.now() - (revocationCheckedAt.get(uid) ?? -Infinity) >= REVOCATION_CHECK_MS) {
+      await adminAuth().verifyIdToken(token, true);
+      revocationCheckedAt.set(uid, Date.now());
+    }
+  } catch { throw new ApiError(401, "unauthorized"); }
+  // Per staff user, in memory: no Firestore transaction on every dashboard request.
+  publicRateLimiter.consume(uid, "staff");
+  return uid;
 }
 
 export async function requireAdmin(request: Request): Promise<string> {
   const allowedUid = process.env.FIREBASE_ADMIN_ALLOWED_UID;
   if (!allowedUid) throw new Error("Allowed admin UID is not configured");
-  const uid = await verifiedUid(request, "admin-auth");
+  const uid = await verifiedUid(request);
   if (uid !== allowedUid) throw new ApiError(403, "admin-required");
   // Both server authorization and browser rules use the same deployed identity.
-  const config = await adminDb().doc("_serverConfig/admin").get();
-  if (config.data()?.uid !== allowedUid) throw new Error("Admin rules identity is not synchronized");
+  if (Date.now() - adminConfigCheckedAt >= REVOCATION_CHECK_MS) {
+    const config = await adminDb().doc("_serverConfig/admin").get();
+    if (config.data()?.uid !== allowedUid) throw new Error("Admin rules identity is not synchronized");
+    adminConfigCheckedAt = Date.now();
+  }
   return uid;
 }
 

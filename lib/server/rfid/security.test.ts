@@ -54,9 +54,25 @@ describe("admin identity", () => {
     await expect(requireAdmin(request())).rejects.toMatchObject({ status: 401 });
   });
   it("fails closed if server and rules admin UIDs differ", async () => {
+    // Past the one-minute window of any earlier successful check in this file.
+    vi.useFakeTimers({ now: Date.now() + 120_000, toFake: ["Date"] });
     mocks.verify.mockResolvedValue({ uid: "allowed-admin" });
     mocks.get.mockResolvedValue({ data: () => ({ uid: "old-admin" }) });
     expect((await handleApi(async () => { await requireAdmin(request()); return Response.json({}); })).status).toBe(503);
+    vi.useRealTimers();
+  });
+  it("rechecks revocation and the rules identity at most once a minute", async () => {
+    vi.useFakeTimers({ now: Date.now() + 240_000, toFake: ["Date"] });
+    mocks.verify.mockResolvedValue({ uid: "allowed-admin" });
+    mocks.get.mockResolvedValue({ data: () => ({ uid: "allowed-admin" }) });
+    await requireAdmin(request()); await requireAdmin(request());
+    expect(mocks.verify.mock.calls.filter(([, revoked]) => revoked === true)).toHaveLength(1);
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + 60_000);
+    await requireAdmin(request());
+    expect(mocks.verify.mock.calls.filter(([, revoked]) => revoked === true)).toHaveLength(2);
+    expect(mocks.get).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 });
 
