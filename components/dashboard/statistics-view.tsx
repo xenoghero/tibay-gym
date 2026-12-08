@@ -291,6 +291,10 @@ function daysUntil(expiry: Timestamp | null): number {
 export function StatisticsView() {
   const reportScroller = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<"collections" | "attendance" | "renewals" | "leads">("collections");
+  // Each report loads the first time its tab opens, not all at once behind the default tab.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(["collections"]));
+  if (!opened.has(tab)) setOpened(new Set([...opened, tab]));
+  const attendanceOpened = opened.has("attendance"), renewalsOpened = opened.has("renewals");
   useContentTransition(reportScroller, tab);
   const [attendanceRefresh, setAttendanceRefresh] = useState(0);
   const [renewalsRefresh, setRenewalsRefresh] = useState(0);
@@ -330,6 +334,7 @@ export function StatisticsView() {
   }, [rangeSheetOpen]);
 
   useEffect(() => {
+    if (!attendanceOpened) return;
     let active = true;
     Promise.all([getLogsInRange(range.start, range.end), listPersons()])
       .then(([rangeLogs, personList]) => {
@@ -344,9 +349,10 @@ export function StatisticsView() {
     return () => {
       active = false;
     };
-  }, [range, attendanceRefresh]);
+  }, [range, attendanceRefresh, attendanceOpened]);
 
   useEffect(() => {
+    if (!renewalsOpened) return;
     let active = true;
     getMembershipExpiryWatch(threshold)
       .then((list) => {
@@ -359,7 +365,7 @@ export function StatisticsView() {
     return () => {
       active = false;
     };
-  }, [threshold, renewalsRefresh]);
+  }, [threshold, renewalsRefresh, renewalsOpened]);
 
   // Resetting to the loading state happens in these handlers (a user action),
   // not inside the effects above, which only ever react to the new range/

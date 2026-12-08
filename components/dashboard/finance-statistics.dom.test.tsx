@@ -50,11 +50,21 @@ it("does not reload collections when returning from another window or browser ta
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
+it("refreshes a stale same-day report when the admin returns to the tab", async () => {
+  vi.useFakeTimers();
+  await act(async () => { render(<FinanceStatistics compact />); });
+  vi.setSystemTime(Date.now() + 61_000);
+  await act(async () => { fireEvent.focus(window); });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
 it("keeps loaded totals visible during the automatic refresh", async () => {
   vi.useFakeTimers();
   await act(async () => { render(<FinanceStatistics compact />); });
   vi.mocked(fetch).mockImplementationOnce(() => new Promise(() => {}));
-  await act(async () => { vi.advanceTimersByTime(60_000); });
+  await act(async () => { vi.advanceTimersByTime(299_000); });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await act(async () => { vi.advanceTimersByTime(1_000); });
   expect(screen.getByText("Confirmed collections")).toBeTruthy();
   expect(screen.getByRole("status").textContent).toContain("Updating");
 });
@@ -91,7 +101,7 @@ it("withholds cached totals when an automatic update fails", async () => {
   vi.useFakeTimers();
   await act(async () => { render(<FinanceStatistics compact />); });
   vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: "financial-data-conflict" }, { status: 409 }));
-  await act(async () => { vi.advanceTimersByTime(60_000); });
+  await act(async () => { vi.advanceTimersByTime(300_000); });
   expect(screen.getByRole("alert").textContent).toContain("reconciliation");
   expect(screen.queryByText("Confirmed collections")).toBeNull();
 });
