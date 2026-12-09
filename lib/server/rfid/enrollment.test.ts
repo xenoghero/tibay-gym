@@ -6,7 +6,7 @@ vi.mock("./auth", () => ({ requireAdmin: async () => "admin", assertDeviceCurren
   if (!device?.enabled) throw new Error("unauthorized");
 } }));
 vi.mock("../firebase-admin", () => {
-  const ref = (path: string) => ({ path, id: path.split("/").at(-1) });
+  const ref = (path: string) => ({ path, id: path.split("/").at(-1), get: async () => ({ data: () => store.data.get(path) }) });
   const querySnapshot = (path: string, field?: string, value?: unknown) => {
     const docs = [...store.data.entries()].filter(([key, data]) => key.startsWith(`${path}/`) && (!field || data[field] === value))
       .map(([key, data]) => ({ ...ref(key), ref: ref(key), data: () => data }));

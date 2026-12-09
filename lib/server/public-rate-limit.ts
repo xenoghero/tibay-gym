@@ -18,6 +18,8 @@ const policies = {
   shortPhone: [{ scope: "short-phone", limit: 20, windowMs: 15 * MINUTE }],
   customer: [{ scope: "customer-action", limit: 30, windowMs: MINUTE }],
   image: [{ scope: "customer-image", limit: 5, windowMs: 15 * MINUTE }],
+  // Signed-in admin and coach requests, keyed by their verified user ID.
+  staff: [{ scope: "staff", limit: 120, windowMs: MINUTE }],
 } satisfies Record<string, Policy[]>;
 
 /** Best effort per process, with no database access. Never evict live budgets
