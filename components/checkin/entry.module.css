@@ -9,7 +9,8 @@
 .primary { composes: primaryButton from './customer-access.module.css'; }
 .secondary { composes: secondaryButton from './customer-access.module.css'; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; text-align: left; }
 .doneButton { composes: secondaryButton from './customer-access.module.css'; }
-.content .doneButton { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; margin-top: 16px; font-size: 14px; font-weight: 600; }
+.content .doneButton { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; margin-top: 16px; border: 2px solid var(--rs-fg); border-radius: 7px; background: transparent; color: var(--rs-fg); font: 700 22px/1.1 var(--font-barlow-condensed), sans-serif; text-transform: uppercase; letter-spacing: .02em; }
+.content .doneButton:hover { background: var(--rs-fg); color: var(--rs-bg); }
 .entryOptions { display: grid; gap: 20px; }
 .returningOption, .newOption { min-width: 0; }
 .newOption { border-top: 1px solid var(--rs-line); padding-top: 20px; }
