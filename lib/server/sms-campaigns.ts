@@ -20,8 +20,8 @@ export async function previewSmsCampaign(actorId: string, body: Record<string, u
       if (previous.digest !== digest || previous.createdBy !== actorId) throw new ApiError(409, "operation-conflict");
       return { id, count: previous.audienceSnapshot.length as number, excluded: ids.length - previous.audienceSnapshot.length, text: previous.messageSnapshot as string, personIds: previous.audienceSnapshot as string[] };
     }
-    const people = await Promise.all(ids.map(personId => tx.get(db.doc(`persons/${personId}`))));
-    const contacts = await Promise.all(ids.map(personId => tx.get(db.doc(`smsContacts/${personId}`))));
+    const people = (ids.length ? await tx.getAll(...ids.map(personId => db.doc(`persons/${personId}`))) : []);
+    const contacts = (ids.length ? await tx.getAll(...ids.map(personId => db.doc(`smsContacts/${personId}`))) : []);
     const audienceSnapshot: string[] = [], audienceFingerprints: Record<string, string> = {}, destinations = new Set<string>();
     ids.forEach((personId, index) => {
       const contact = contacts[index].data() as SmsContact | undefined;
@@ -47,8 +47,8 @@ export async function dispatchSmsCampaign(actorId: string, body: Record<string, 
     const now = Date.now();
     if (now - campaign.createdAt > 30 * 60_000) throw new ApiError(409, "campaign-preview-expired");
     const ids = campaign.audienceSnapshot;
-    const people = await Promise.all(ids.map(personId => tx.get(db.doc(`persons/${personId}`))));
-    const contacts = await Promise.all(ids.map(personId => tx.get(db.doc(`smsContacts/${personId}`))));
+    const people = (ids.length ? await tx.getAll(...ids.map(personId => db.doc(`persons/${personId}`))) : []);
+    const contacts = (ids.length ? await tx.getAll(...ids.map(personId => db.doc(`smsContacts/${personId}`))) : []);
     ids.forEach((personId, index) => {
       const contact = contacts[index].data() as SmsContact | undefined, person = people[index].data();
       const phone = eligibleContact(person, contact);

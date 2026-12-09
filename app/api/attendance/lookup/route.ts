@@ -21,16 +21,13 @@ export async function POST(request: Request) {
     const phone = await resolveAccountPhone(body.phone, caller);
     const intent = attendanceIntent(body.intent);
     const db = adminDb();
-    let snapshot = await db.collection("persons").where("phone", "==", phone).limit(1).get();
-    let unverified = false;
-    if (snapshot.empty) {
-      snapshot = await db.collection("unverifiedPersons").where("phone", "==", phone).limit(1).get();
-      unverified = !snapshot.empty;
-    }
-    const settings = (await db.doc("gymSettings/finance").get()).data() as GymSettings | undefined;
+    // Independent reads go out together: each one waited for the last before.
+    const [official, pending, settingsDoc] = await Promise.all([db.collection("persons").where("phone", "==", phone).limit(1).get(),
+      db.collection("unverifiedPersons").where("phone", "==", phone).limit(1).get(), db.doc("gymSettings/finance").get()]);
+    const unverified = official.empty && !pending.empty, snapshot = official.empty ? pending : official;
+    const settings = settingsDoc.data() as GymSettings | undefined;
     const enabled = settings?.financialCutoverAt && settings.financialCutoverAt <= Date.now();
-    const gcashAvailable = enabled ? await receiptsOffered() : false;
-    const options = enabled ? await customerPaymentOptions() : { paymentAccounts: [], paymentRevision: 0 };
+    const [gcashAvailable, options] = enabled ? await Promise.all([receiptsOffered(), customerPaymentOptions()]) : [false, { paymentAccounts: [], paymentRevision: 0 }];
     const pricing = enabled ? { dailyRates: { studentDailyMinor: settings.studentDailyMinor, regularDailyMinor: settings.regularDailyMinor,
       studentMonthlyMinor: settings.studentMonthlyMinor ?? null, regularMonthlyMinor: settings.regularMonthlyMinor ?? null, ...options, gcashAvailable } } : {};
     if (snapshot.empty) return json({ person: null, ...pricing });
@@ -52,9 +49,10 @@ export async function POST(request: Request) {
     }
     // An approved package starts at this check-in and its membership month covers the visit.
     if (enabled && coaching?.status !== "approved" && (membership.type !== "member" || effectiveMemberStatusAt({ type: membership.type, status: membership.status, membershipExpiry: membership.membershipExpiry ?? null }, Date.now()) !== "active")) {
-      const state = (await db.doc(`${unverified ? "unverifiedAttendanceState" : "attendanceState"}/${doc.id}`).get()).data();
+      const [stateDoc, chargeDoc] = await Promise.all([db.doc(`${unverified ? "unverifiedAttendanceState" : "attendanceState"}/${doc.id}`).get(),
+        db.doc(`charges/${dailyChargeId(doc.id, Date.now())}`).get()]);
+      const state = stateDoc.data(), charge = chargeDoc.data();
       const open = state?.openLogId ? (await db.doc(`${unverified ? "unverifiedAttendanceLogs" : "attendanceLogs"}/${state.openLogId}`).get()).data() : null;
-      const charge = (await db.doc(`charges/${dailyChargeId(doc.id, Date.now())}`).get()).data();
       if (!charge && (!open || open.checkOutAt !== null || Date.now() - open.checkInAt.toMillis() >= STALE_SESSION_MS)) {
         let amountMinor: number | null = null;
         try { amountMinor = snapshotRate(settings, person.rateCategory, "daily_session").amountMinor; } catch { /* Unclassified: admin action is required. */ }

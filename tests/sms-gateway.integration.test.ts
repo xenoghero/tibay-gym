@@ -57,6 +57,13 @@ afterEach(async () => {
   vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals();
 });
 
+it("skips finished messages so a new one is sent on the next run", async () => {
+  await enable();
+  // Older finished history sorts ahead of the new message by ID.
+  for (let i = 0; i < 25; i++) data().set(`smsMessages/0-done-${String(i).padStart(2, "0")}`, { status: i % 2 ? "delivered" : "cancelled", personId: "offline-1" });
+  await queue(); await runSmsWorker();
+  expect(postCalls()).toHaveLength(1);
+});
 it("runs real queue → HTTP adapter → accepted → sent → simulated delivered without a phone", async () => {
   const { id } = await queue(); expect(calls).toHaveLength(0);
   expect(await runSmsWorker()).toEqual({ disabled: true, processed: 0 }); expect(calls).toHaveLength(0);

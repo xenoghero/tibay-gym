@@ -20,7 +20,7 @@ export function memoryFirestore() {
       (ref.filters ?? []).every(({ field, value: expected, op }) => {
         const actual = value[field];
         if (actual == null && expected != null) return false;
-        return op === "==" ? actual === expected : op === "<=" ? actual! <= expected! : actual! >= expected!;
+        return op === "==" ? actual === expected : op === "in" ? (expected as unknown[]).includes(actual) : op === "<=" ? actual! <= expected! : actual! >= expected!;
       }));
     if (ref.orders?.length) entries.sort(([ap, av], [bp, bv]) => {
       for (const { field, direction } of ref.orders!) {
@@ -38,7 +38,7 @@ export function memoryFirestore() {
     path, id: path, ...options, query: true,
     doc: () => doc(`${path}/test-log-${++sequence}`),
     where: (key: string, op: string, expected: unknown) => {
-      if (!["==", "<=", ">="].includes(op)) throw new Error("Unsupported test query");
+      if (!["==", "<=", ">=", "in"].includes(op)) throw new Error("Unsupported test query");
       return collection(path, { ...options, filters: [...options.filters ?? [], { field: key, op, value: expected }] });
     },
     orderBy: (field: string, direction = "asc") => collection(path, { ...options, orders: [...options.orders ?? [], { field, direction }] }),
@@ -49,6 +49,7 @@ export function memoryFirestore() {
   });
   const db = {
     doc, collection,
+    getAll: async (...refs: Ref[]) => refs.map(ref => { record("read", ref.path); return snapshot(ref.path); }),
     batch: () => {
       const refs: Ref[] = [];
       return { delete: (ref: Ref) => { refs.push(ref); }, commit: async () => {
