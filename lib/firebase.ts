@@ -1,6 +1,7 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
-import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
+import { clearIndexedDbPersistence, connectFirestoreEmulator, getFirestore, initializeFirestore, persistentLocalCache,
+  persistentMultipleTabManager, terminate, type Firestore } from "firebase/firestore";
 import { assertIsolatedFirebase, emulatorAddress, ISOLATED_FIREBASE_PROJECT } from "./firebase-isolation";
 
 // Client SDK config, read from NEXT_PUBLIC_* env vars (see .env.example).
@@ -31,7 +32,24 @@ if (firebaseApp.options.projectId !== firebaseConfig.projectId) {
   throw new Error("Firebase app project changed; reload the page");
 }
 
-export const db: Firestore = getFirestore(firebaseApp);
+// The browser keeps Firestore's cache in IndexedDB, so a reload re-syncs only what changed
+// instead of re-reading whole collections (the member roster). Sign-out clears it.
+function browserFirestore(): Firestore {
+  if (typeof window === "undefined") return getFirestore(firebaseApp);
+  try {
+    return initializeFirestore(firebaseApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  } catch {
+    return getFirestore(firebaseApp); // A hot reload reuses the instance already configured.
+  }
+}
+export const db: Firestore = browserFirestore();
+
+/** Removes this device's cached Firestore data. The Firestore instance is unusable afterwards: reload the page. */
+export async function clearLocalFirestore(): Promise<void> {
+  await terminate(db);
+  // Best effort: fails while another tab of the dashboard still holds the cache open.
+  await clearIndexedDbPersistence(db).catch((err) => console.warn("[firebase] cached data not cleared", err));
+}
 export const auth: Auth = getAuth(firebaseApp);
 
 // Keep connection state across module reloads, before consumers can issue requests.

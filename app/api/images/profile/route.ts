@@ -14,6 +14,6 @@ export async function GET(request: Request) {
       const target = new URL(request.url).searchParams.get("personId");
       if (target && target !== personId) throw new ApiError(403, "customer-scope-required");
     }
-    return profileImageResponse(personId);
+    return profileImageResponse(personId, request);
   });
 }

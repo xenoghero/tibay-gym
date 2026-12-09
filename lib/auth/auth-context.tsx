@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, clearLocalFirestore } from "@/lib/firebase";
 
 interface AuthState {
   /** The signed-in admin, or `null` when signed out. */
@@ -33,7 +33,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthState>(
-    () => ({ user, loading, signOut: () => signOut(auth) }),
+    () => ({ user, loading, signOut: async () => {
+      await signOut(auth);
+      // Cached member data must not outlive the session on a shared front-desk computer.
+      await clearLocalFirestore();
+      window.location.replace("/login"); // The cleared Firestore instance only works again after a reload.
+    } }),
     [user, loading],
   );
 

@@ -8,6 +8,6 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   return handleApi(async () => {
     const { id } = await requireCoach(request);
-    return profileImageResponse(await assignedClientId(id, new URL(request.url).searchParams.get("id")));
+    return profileImageResponse(await assignedClientId(id, new URL(request.url).searchParams.get("id")), request);
   });
 }
