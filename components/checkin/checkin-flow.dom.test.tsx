@@ -99,6 +99,7 @@ it("creating an account saves it without a payment or attendance request", async
 it("the registration link only registers: no check-in after creating an account, and Done clears the form", async () => {
   render(<RegisterPage />);
   expect(screen.queryByRole("link", { name: "Tibay Gym welcome" })).toBeNull();
+  expect(screen.getByRole("link", { name: /Member portal/ }).getAttribute("href")).toBe("/customer");
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Sam" } });
   fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "09123456789" } });
   fireEvent.click(screen.getByRole("radio", { name: /Student/ }));
