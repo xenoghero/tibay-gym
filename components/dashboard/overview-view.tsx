@@ -9,6 +9,7 @@ import {
   watchAllPersons,
   watchOpenSessions,
   watchTodaysLogs,
+  startOfTodayTimestamp,
   type AttendanceLog,
   type Person,
 } from "@/lib/db";
@@ -73,16 +74,6 @@ export function OverviewView() {
       console.error("[OverviewView] rejection listener failed", err);
       setAlertError("Could not load rejected RFID taps. Retry live updates.");
     });
-    const unsubLogs = watchTodaysLogs(
-      (logs) => {
-        setTodaysLogs(logs);
-        setLogsLoaded(true);
-      },
-      (err) => {
-        console.error("[OverviewView] today's-logs listener failed", err);
-        setListenerError(true);
-      },
-    );
     const unsubOpen = watchOpenSessions((sessions) => { setOpenSessions(sessions); setOpenSessionsLoaded(true); }, (err) => {
       console.error("[OverviewView] open-sessions listener failed", err);
       setListenerError(true);
@@ -99,11 +90,29 @@ export function OverviewView() {
     );
     return () => {
       unsubAlerts();
-      unsubLogs();
       unsubOpen();
       unsubPeople();
     };
   }, [retryKey]);
+
+  // "Today" starts at local midnight; re-subscribe then so an overnight tab doesn't keep growing yesterday's list.
+  const [today, setToday] = useState(() => startOfTodayTimestamp().toMillis());
+  useEffect(() => {
+    const next = new Date(today);
+    next.setDate(next.getDate() + 1);
+    const timer = window.setTimeout(() => setToday(startOfTodayTimestamp().toMillis()), next.getTime() - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [today]);
+  useEffect(() => watchTodaysLogs(
+    (logs) => {
+      setTodaysLogs(logs);
+      setLogsLoaded(true);
+    },
+    (err) => {
+      console.error("[OverviewView] today's-logs listener failed", err);
+      setListenerError(true);
+    },
+  ), [retryKey, today]);
 
   const alerts = visibleRejections(rejections).flatMap((event) => {
     const person = peopleById.get(event.personId!);

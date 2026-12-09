@@ -16,6 +16,9 @@ type Report = FinanceReport & { revision: string; nextCursor: string | null; gen
 // to Overview can reuse a recent snapshot without persisting financial data.
 const compactReports = new WeakMap<object, { date: string; report: Report; fetchedAt: number }>();
 const refreshInterval = 60_000;
+// Each refresh rebuilds the day's report from every source row, so the open tab
+// polls slowly and catches up whenever the admin comes back to it.
+const pollInterval = 5 * 60_000;
 const money = (value: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(value / 100);
 const labels = { daily_session: "Daily sessions", renewal: "Renewals", new_membership: "New memberships", coaching_package: "Coaching packages", session_topup: "Session top-ups" };
 const messages: Record<string, string> = {
@@ -76,11 +79,12 @@ export function FinanceStatistics({ compact = false }: { compact?: boolean }) {
       refreshReport();
     };
     // Suspended/background tabs may miss midnight. Reconcile the date as soon
-    // as the user returns, without refetching on ordinary same-day focus.
+    // as the user returns, and refetch a same-day report only once it is stale.
     const resume = () => {
-      if (philippineDate(Date.now()) !== date) reload();
+      const user = auth.currentUser, fetchedAt = user ? compactReports.get(user)?.fetchedAt ?? 0 : 0;
+      if (philippineDate(Date.now()) !== date || Date.now() - fetchedAt >= refreshInterval) reload();
     };
-    const timer = window.setInterval(reload, refreshInterval);
+    const timer = window.setInterval(reload, pollInterval);
     const midnight = window.setTimeout(reload, Date.parse(`${date}T00:00:00+08:00`) + 86_400_000 - Date.now());
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("focus", resume);

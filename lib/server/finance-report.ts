@@ -28,6 +28,21 @@ export async function financeReport(params: URLSearchParams) {
       after = parsed;
     } catch { throw new ApiError(400, "invalid-report-cursor"); }
   }
+  // "Load more" pages slice the report the first page just built instead of re-reading every source row.
+  // shortcut: one recent report per server instance; key by caller too if more than one admin uses reports.
+  const key = JSON.stringify(range);
+  const built = after && lastBuilt?.key === key && Date.now() - lastBuilt.generatedAt < PAGE_REUSE_MS ? lastBuilt : await buildReport(range);
+  if (!after) lastBuilt = { ...built, key };
+  const { result } = built;
+  const filtered = after ? result.ledger.filter(row => row.activityAt < after!.at || row.activityAt === after!.at && row.id.localeCompare(after!.id) > 0) : result.ledger;
+  const ledger = filtered.slice(0, 50), last = ledger.at(-1);
+  return { ...result, ledger, nextCursor: filtered.length > 50 && last ? Buffer.from(JSON.stringify({ at: last.activityAt, id: last.id })).toString("base64url") : null,
+    revision: built.revision, generatedAt: built.generatedAt, financialCutoverAt: built.financialCutoverAt };
+}
+const PAGE_REUSE_MS = 120_000;
+type Built = Awaited<ReturnType<typeof buildReport>>;
+let lastBuilt: (Built & { key: string }) | null = null;
+async function buildReport(range: ReturnType<typeof reportRange>) {
   const db = adminDb();
   return db.runTransaction(async tx => {
     const settings = (await tx.get(db.doc("gymSettings/finance"))).data();
@@ -54,9 +69,7 @@ export async function financeReport(params: URLSearchParams) {
     let result;
     try { result = buildFinanceReport([...charges.values()], [...requests.values()], range); }
     catch { throw new ApiError(409, "financial-data-conflict"); }
-    const filtered = after ? result.ledger.filter(row => row.activityAt < after!.at || row.activityAt === after!.at && row.id.localeCompare(after!.id) > 0) : result.ledger;
-    const ledger = filtered.slice(0, 50), last = ledger.at(-1);
-    return { ...result, ledger, nextCursor: filtered.length > 50 && last ? Buffer.from(JSON.stringify({ at: last.activityAt, id: last.id })).toString("base64url") : null,
-      revision: createHash("sha256").update(JSON.stringify(result)).digest("hex"), generatedAt: Date.now(), financialCutoverAt: settings?.financialCutoverAt ?? null };
+    return { result, revision: createHash("sha256").update(JSON.stringify(result)).digest("hex"), generatedAt: Date.now(),
+      financialCutoverAt: (settings?.financialCutoverAt ?? null) as number | null };
   }, { readOnly: true });
 }

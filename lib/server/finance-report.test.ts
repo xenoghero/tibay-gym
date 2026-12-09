@@ -16,6 +16,8 @@ it("pages source queries without truncating totals and pages ledger without dupl
     expect(result.totals.expectedMinor).toBe(510 * 6000); ids.push(...result.ledger.map(row => row.id));
   } while (cursor);
   expect(new Set(ids).size).toBe(510); expect(ids).toHaveLength(510);
+  // Later pages slice the first page's report instead of re-reading the sources.
+  expect(state.store!.operations.filter(op => op.kind === "transaction")).toHaveLength(1);
   expect(state.store!.operations.filter(op => ["set", "update", "delete"].includes(op.kind))).toEqual([]);
 });
 it("joins old confirmed charges, current rejected heads and all-date open renewals", async () => {
