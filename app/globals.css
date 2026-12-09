@@ -2260,6 +2260,9 @@ details[open]::details-content { block-size: auto; opacity: 1; }
   border-color: var(--rs-accent);
 }
 .rs-qr-selector button:hover { border-color: var(--rs-fg); }
+@media (max-width: 560px) {
+  .rs-qr-selector { display: grid; grid-template-columns: 1fr 1fr; }
+}
 .rs-qr-selector button:focus-visible,
 .rs-qr-btn:focus-visible,
 .rs-qr-url-btn:focus-visible {

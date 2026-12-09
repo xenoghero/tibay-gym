@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CheckInFlow } from "./checkin-flow";
 import { PublicEntry } from "./public-entry";
+import RegisterPage from "@/app/register/page";
 
 // Keep image/framework resources out of the request trace; attendance code is real.
 vi.mock("next/image", () => ({ default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} /> }));
@@ -94,6 +95,22 @@ it("creating an account saves it without a payment or attendance request", async
   expect(screen.getByLabelText<HTMLInputElement>("Phone number").value).toBe("");
   expect(screen.queryByLabelText("Name")).toBeNull();
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+it("the registration link only registers: no check-in after creating an account, and Done clears the form", async () => {
+  render(<RegisterPage />);
+  expect(screen.queryByRole("link", { name: "Tibay Gym welcome" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Sam" } });
+  fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "09123456789" } });
+  fireEvent.click(screen.getByRole("radio", { name: /Student/ }));
+  fireEvent.change(screen.getByLabelText("Where did you know Tibay Gym?"), { target: { value: "friends" } });
+  await submit();
+  expect(screen.getByText("Account created")).toBeDefined();
+  expect(screen.getByText(/check in with your phone number when you arrive/i)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Check in now" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("");
+  expect(screen.getByLabelText<HTMLInputElement>("Phone number").value).toBe("");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 it("shows an immediately verified account confirmation when verification is disabled", async () => {
   fetchMock.mockResolvedValueOnce(Response.json({ personId: "official-1", unverified: false }));

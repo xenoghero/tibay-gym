@@ -10,6 +10,10 @@ A customer who has not become a member. A guest can be either Student or Regular
 **Rate category**:
 A customer's Student or Regular classification, which determines applicable membership and daily session prices independently of Guest or Member status.
 
+**Registration link**:
+The one fixed public page where new people create a Guest profile, with no payment and no check-in.
+_Avoid_: Invite link, signup link
+
 **Daily session**:
 A gym visit purchased at the applicable per-session rate as an alternative to monthly membership coverage.
 
