@@ -22,7 +22,9 @@ export async function DELETE(request: Request) {
   return handleApi(async () => {
     sameOrigin(request); publicRateLimiter.consume(publicCaller(request), "customer");
     await revokeCustomerSession(request);
-    const response = json({ ok: true }); response.headers.set("Set-Cookie", sessionCookie("", 0)); return response;
+    const response = json({ ok: true }); response.headers.set("Set-Cookie", sessionCookie("", 0));
+    // Drop this device's cached copy of the member's photo with the session.
+    response.headers.set("Clear-Site-Data", '"cache"'); return response;
   });
 }
 export async function GET(request: Request) {

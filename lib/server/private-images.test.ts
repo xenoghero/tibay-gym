@@ -2,10 +2,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import { memoryFirestore } from "@/tests/memory-firestore";
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ store: null as ReturnType<typeof memoryFirestore> | null, bucket: vi.fn(), upload: vi.fn(), remove: vi.fn() }));
+const mocks = vi.hoisted(() => ({ store: null as ReturnType<typeof memoryFirestore> | null, bucket: vi.fn(), upload: vi.fn(), remove: vi.fn(), download: vi.fn() }));
 vi.mock("./firebase-admin", () => ({ adminDb: () => mocks.store!.db }));
-vi.mock("./supabase", () => ({ supabaseAdmin: () => ({ storage: { getBucket: mocks.bucket, from: () => ({ upload: mocks.upload, remove: mocks.remove }) } }) }));
-import { readPrivateImage, saveProfileImage, cleanupProfileImages } from "./private-images";
+vi.mock("./supabase", () => ({ supabaseAdmin: () => ({ storage: { getBucket: mocks.bucket, from: () => ({ upload: mocks.upload, remove: mocks.remove, download: mocks.download }) } }) }));
+import { readPrivateImage, saveProfileImage, cleanupProfileImages, profileImageResponse } from "./private-images";
 beforeEach(() => { mocks.store = memoryFirestore(); mocks.bucket.mockResolvedValue({ data: { public: false }, error: null }); mocks.upload.mockReset().mockResolvedValue({ error: null }); mocks.store.data.set("unverifiedPersons/p1", { type: "guest" }); });
 it("decodes valid photos, strips input format and reencodes privately to WebP", async () => {
   const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: "red" } }).png().toBuffer();
@@ -68,4 +68,21 @@ it("expires deleted-profile photos on the next cleanup without waiting for the o
   mocks.store!.data.delete("unverifiedPersons/p1"); mocks.store!.data.set("artifactDeletionJobs/p1", { createdAt: Date.now() });
   expect(await cleanupProfileImages()).toMatchObject({ removed: 1 });
   expect(mocks.store!.data.has("artifactDeletionJobs/p1")).toBe(false);
+});
+it("lets the browser keep a photo it must revalidate, and skips the download while it is unchanged", async () => {
+  const get = (etag?: string) => new Request("https://test/api", { headers: etag ? { "if-none-match": etag } : {} });
+  mocks.download.mockReset().mockResolvedValue({ data: new Blob([new Uint8Array([1, 2, 3])]), error: null });
+  mocks.store!.data.set("persons/p2", { profileImagePath: "p2/first.webp" });
+  const first = await profileImageResponse("p2", get());
+  expect(first.status).toBe(200);
+  expect(first.headers.get("cache-control")).toBe("private, no-cache");
+  const etag = first.headers.get("etag")!;
+  expect((await profileImageResponse("p2", get(etag))).status).toBe(304);
+  expect(mocks.download).toHaveBeenCalledTimes(1);
+  // A new upload has a new path, so the old copy no longer matches.
+  mocks.store!.data.set("persons/p2", { profileImagePath: "p2/second.webp" });
+  expect((await profileImageResponse("p2", get(etag))).status).toBe(200);
+  // A removed photo is refused even to a browser holding a copy.
+  mocks.store!.data.set("persons/p2", { profileImagePath: null });
+  await expect(profileImageResponse("p2", get(etag))).rejects.toMatchObject({ code: "image-unavailable" });
 });
