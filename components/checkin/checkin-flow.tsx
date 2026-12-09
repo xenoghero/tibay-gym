@@ -224,7 +224,7 @@ export function CheckInFlow({ registrationIntent = false, registrationOnly = fal
     <EntryShell mode={registered || state.status === "confirmed" ? "complete" : registering ? "register" : choosingSession ? "choice" : state.stage === "payment" ? "payment" : "phone"}
       name={state.displayName || (registered ? name : undefined)} phone={state.phone || (registered ? phone : undefined)} amount={voucher?.amountMinor ?? state.paymentDue?.amountMinor}
       navigation={!registered && state.status !== "confirmed" ? <CheckinSteps steps={steps} current={currentStep} disabled={navigationLocked} /> : undefined}
-      onWelcome={onBack && !navigationLocked ? welcome : undefined}>
+      onWelcome={onBack && !navigationLocked ? welcome : undefined} memberPortal={registrationOnly}>
         {choosingSession && person && state.paymentDue && <GuestSessionChoice person={person} rates={state.dailyRates} paymentDue={state.paymentDue}
           busy={membershipOpening} error={membershipError} onDaily={() => setSessionChoice("daily")}
           onMembership={() => void openMembership()} />}

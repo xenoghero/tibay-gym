@@ -4,16 +4,16 @@ import portal from "./customer-access.module.css";
 import styles from "./entry.module.css";
 import { PromotionBanner } from "./promotion-banner";
 
-export function EntryShell({ children, mode = "welcome", name, phone, amount, navigation, onWelcome }: {
+export function EntryShell({ children, mode = "welcome", name, phone, amount, navigation, onWelcome, memberPortal = false }: {
   children: ReactNode;
   mode?: "welcome" | "register" | "phone" | "choice" | "payment" | "complete";
   name?: string; phone?: string; amount?: number | null;
-  navigation?: ReactNode; onWelcome?: () => void;
+  navigation?: ReactNode; onWelcome?: () => void; memberPortal?: boolean;
 }) {
   const registering = mode === "register";
   return <main className={`${portal.portal} ${portal.memberPortal} ${portal.entryPortal} ${styles.page}`}>
     <PortalHeader label="Check-in desk" href={onWelcome ? "/checkin" : undefined} brandLabel="Tibay Gym welcome" onWelcome={onWelcome}>
-      {(mode === "welcome" || onWelcome) && <MemberPortalButton />}
+      {(mode === "welcome" || onWelcome || memberPortal) && <MemberPortalButton />}
     </PortalHeader>
     <div className={styles.workspace} data-mode={mode}>
       <section className={styles.content} aria-label={registering ? "Registration" : "Check-in desk"}>
