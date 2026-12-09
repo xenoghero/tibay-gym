@@ -44,7 +44,7 @@ async function prepareUse(tx: Transaction, db: Firestore, personId: string, now:
   if (!person || person.deletingAt) throw new ApiError(409, "person-unavailable");
   const records = await clientPackages(tx, db, personId);
   // The first Coaching session starts an approved package, even when the session itself comes from earlier-expiring top-ups.
-  const start = records.some(row => row.status === "approved" && !row.topUp) ? await prepareStartPackage(tx, db, personId, person, now, { actorId }) : null;
+  const start = records.some(row => row.status === "approved" && !row.topUp) ? await prepareStartPackage(tx, db, personId, person, now, { actorId }, records.filter(row => row.status === "approved")) : null;
   const current = currentPackage(records.map(row => start && row.id === start.record.id ? { ...row, status: "active" as const, startedAt: start.startedAt, coachingExpiresAt: start.coachingExpiresAt } : row), now);
   if (records.some(row => packageState(row, now).frozen)) throw new ApiError(409, "client-frozen");
   if (current?.status === "expired") throw new ApiError(409, "coaching-expired");

@@ -27,9 +27,10 @@ export async function requireAdmin(request: Request): Promise<string> {
 export async function requireDevice(request: Request): Promise<{ id: string; device: RfidDevice }> {
   const secret = bearer(request);
   // One scanner only. Unknown headers cannot allocate unbounded throttle buckets.
-  await throttle("device-auth", 120);
-  if (request.headers.get("x-rfid-device-id") !== ENTRANCE_DEVICE_ID) throw new ApiError(401, "unauthorized");
-  const snapshot = await adminDb().doc(`rfidDevices/${ENTRANCE_DEVICE_ID}`).get();
+  const counted = throttle("device-auth", 120);
+  if (request.headers.get("x-rfid-device-id") !== ENTRANCE_DEVICE_ID) { await counted; throw new ApiError(401, "unauthorized"); }
+  // The budget check and the device read run together; a spent budget still rejects first.
+  const [, snapshot] = await Promise.all([counted, adminDb().doc(`rfidDevices/${ENTRANCE_DEVICE_ID}`).get()]);
   const device = snapshot.data() as RfidDevice | undefined;
   if (!device || !device.enabled || !credentialMatches(ENTRANCE_DEVICE_ID, secret, device.credentialHash)) {
     throw new ApiError(401, "unauthorized");
