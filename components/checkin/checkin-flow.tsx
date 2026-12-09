@@ -297,8 +297,8 @@ export function CheckInFlow({ registrationIntent = false, registrationOnly = fal
             attempt.reset(); setRegistered(false); setCheckinRequested(true); setRegistrationError("");
             setSessionChoice("choose"); void attempt.submitPhone(phone, "attendance");
           }}>Check in now</button>}
-          <button type="button" className={styles.backButton} onClick={() => { reset(); onBack?.(); }}>Done</button>
           <OptionalPhoto phone={phone} />
+          <button type="button" className={styles.doneButton} onClick={() => { reset(); onBack?.(); }}>Done</button>
         </div>}
         {state.status === "confirmed" && receipt && <ReceiptView receipt={receipt} onDone={reset} />}
         {state.status === "confirmed" && receipt?.unverified && <OptionalPhoto phone={state.phone} />}
