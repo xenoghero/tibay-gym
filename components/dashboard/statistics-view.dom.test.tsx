@@ -30,6 +30,15 @@ it("shows one report at a time and supports arrow, Home and End tab navigation",
   expect(screen.getByRole("tab", { name: "Collections" }).getAttribute("aria-selected")).toBe("true");
 });
 
+it("loads each report only once its tab is opened", async () => {
+  await act(async () => { render(<StatisticsView />); });
+  expect(getLogsInRange).not.toHaveBeenCalled();
+  expect(getMembershipExpiryWatch).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Attendance" })); });
+  expect(getLogsInRange).toHaveBeenCalledTimes(1);
+  expect(getMembershipExpiryWatch).not.toHaveBeenCalled();
+});
+
 it("retains attendance filters across tabs and keeps the renewal window independent", async () => {
   await act(async () => { render(<StatisticsView />); });
   fireEvent.click(screen.getByRole("tab", { name: "Attendance" }));
@@ -47,7 +56,7 @@ it("recovers attendance errors through refresh without showing an endless skelet
   vi.mocked(getLogsInRange).mockRejectedValueOnce(new Error("offline"));
   const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
   await act(async () => { render(<StatisticsView />); });
-  fireEvent.click(screen.getByRole("tab", { name: "Attendance" }));
+  await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Attendance" })); });
   expect(screen.getByRole("alert").textContent).toContain("Couldn't load");
   const refresh = screen.getByRole("button", { name: "Refresh attendance" }) as HTMLButtonElement;
   expect(refresh.disabled).toBe(false);

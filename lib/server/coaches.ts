@@ -12,7 +12,7 @@ export interface Coach { name: string; email: string; active: boolean; createdAt
 export async function requireCoach(request: Request): Promise<{ id: string; coach: Coach }> {
   const adminUid = process.env.FIREBASE_ADMIN_ALLOWED_UID;
   if (!adminUid) throw new Error("Allowed admin UID is not configured");
-  const uid = await verifiedUid(request, "coach-auth");
+  const uid = await verifiedUid(request);
   // The single admin identity is never a coach, whatever records exist.
   if (uid === adminUid) throw new ApiError(403, "coach-required");
   const coach = (await adminDb().doc(`coaches/${uid}`).get()).data() as Coach | undefined;

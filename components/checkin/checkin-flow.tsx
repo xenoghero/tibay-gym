@@ -51,7 +51,8 @@ interface Receipt {
 }
 const ACCIDENTAL_RESCAN_MS = 15 * 1000;
 
-export function CheckInFlow({ registrationIntent = false, onBack }: { registrationIntent?: boolean; onBack?: () => void }) {
+// registrationOnly: the registration link is opened away from the gym, so it never offers a check-in.
+export function CheckInFlow({ registrationIntent = false, registrationOnly = false, onBack }: { registrationIntent?: boolean; registrationOnly?: boolean; onBack?: () => void }) {
   const router = useRouter();
   const [attempt] = useState(() => new CheckinAttempt({
     lookup: body => attendanceApi<QrLookupResponse>("/api/attendance/lookup", body),
@@ -291,11 +292,11 @@ export function CheckInFlow({ registrationIntent = false, onBack }: { registrati
         )}
         {registered && <div>
           <h1 style={headingStyle}>Account created</h1>
-          <p style={leadStyle}>{name}, {registeredUnverified ? "your account is awaiting admin verification." : "your account is verified and ready."} You can check in with your phone number whenever you are ready.</p>
-          <button type="button" className={styles.primary} onClick={() => {
+          <p style={leadStyle}>{name}, {registeredUnverified ? "your account is awaiting admin verification." : "your account is verified and ready."} {registrationOnly ? "Check in with your phone number when you arrive at the gym." : "You can check in with your phone number whenever you are ready."}</p>
+          {!registrationOnly && <button type="button" className={styles.primary} onClick={() => {
             attempt.reset(); setRegistered(false); setCheckinRequested(true); setRegistrationError("");
             setSessionChoice("choose"); void attempt.submitPhone(phone, "attendance");
-          }}>Check in now</button>
+          }}>Check in now</button>}
           <button type="button" className={styles.backButton} onClick={() => { reset(); onBack?.(); }}>Done</button>
           <OptionalPhoto phone={phone} />
         </div>}

@@ -10,7 +10,7 @@ vi.mock("./rfid/rate-limit", () => ({ throttle: mocks.throttle }));
 vi.mock("./public-rate-limit", () => ({ publicCaller: () => "test-caller", publicRateLimiter: { consume: mocks.publicLimit } }));
 vi.mock("./attendance", () => ({ scanAttendance: mocks.scan }));
 vi.mock("./attendance-admin", () => ({ sweepStaleSessions: mocks.sweep }));
-vi.mock("./receipt-store", () => ({ receiptsAvailable: async () => false }));
+vi.mock("./receipt-store", () => ({ receiptsOffered: async () => false }));
 vi.mock("./payment-methods", () => ({ customerPaymentOptions: async () => ({ paymentAccounts: [], paymentRevision: 0 }) }));
 import { POST as lookup } from "@/app/api/attendance/lookup/route";
 import { POST as scan } from "@/app/api/attendance/scan/route";

@@ -54,6 +54,22 @@
 .notice[data-tone="rejected"] { border-left-color: #b64040; }
 .secondaryButton { min-height: 44px; padding: 10px 14px; border: 1px solid var(--rs-line); border-radius: 6px; background: var(--rs-panel); color: var(--rs-fg); font-size: 12px; font-weight: 500; flex-shrink: 0; }
 .secondaryButton:hover { border-color: var(--rs-muted); }
+.portalButton { display: inline-flex; align-items: center; gap: 9px; flex-shrink: 0; min-height: 44px; padding: 6px 10px 6px 11px; border: 1px solid var(--rs-accent); border-radius: 7px; background: var(--rs-accent); color: var(--rs-on-accent); font-size: 13px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.portalButton > span { display: flex; flex-direction: column; }
+.portalButton small { font-size: 10px; font-weight: 500; color: color-mix(in srgb, var(--rs-on-accent) 70%, transparent); }
+.portalButton svg { width: 20px; height: 20px; flex-shrink: 0; }
+.portalButton svg:last-child { width: 16px; height: 16px; }
+.portalButton:hover { background: #e7b900; border-color: #e7b900; }
+.portalButton:focus-visible { outline: 2px solid var(--rs-accent); outline-offset: 3px; }
+@media (max-width: 420px) {
+  .portalButton { gap: 6px; padding: 6px 8px 6px 11px; }
+  .portalButton > svg:first-child { display: none; }
+  .header:has(.portalButton) .brand small { max-width: 120px; }
+}
+@media (max-width: 340px) {
+  .header:has(.portalButton) .brandMark { width: 32px; }
+  .header:has(.portalButton) .brand small { max-width: 100px; }
+}
 .purchasePanel { min-width: 0; scroll-margin-top: 24px; }
 .sectionHeading { display: flex; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
 .sectionHeading h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.025em; }

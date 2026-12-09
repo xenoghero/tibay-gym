@@ -52,6 +52,9 @@ export async function POST(request: Request) {
     if (typeof body.receiptId === "string") {
       try { await reconcileReceiptLink(body.receiptId); } catch { console.info(JSON.stringify({ metric: "receipt-link-recovery-needed" })); }
     }
+    // Start the coaching summary alongside the details read; an unverified profile's is empty and dropped.
+    const coachingSummary = checkinCoaching(personId, result.logId);
+    coachingSummary.catch(() => {}); // Awaited below, after the details read keeps its own error first.
     // Approval can move records between the scan commit and this read. A read
     // transaction gives the response one consistent view of either namespace.
     const details = await adminDb().runTransaction(async tx => {
@@ -63,7 +66,7 @@ export async function POST(request: Request) {
       return { checkInAtMs: log.checkInAt.toMillis(), visitCount: person.visitCount, type: person.type, membershipExpiryMs: person.membershipExpiry?.toMillis() ?? null,
         ...(unverified ? { unverified: true } : {}) };
     });
-    const coaching = details.unverified ? null : await checkinCoaching(personId, result.logId);
+    const coaching = details.unverified ? null : await coachingSummary;
     return json({ action: result.action, personId, ...details, ...(coaching ? { coaching } : {}) });
   }, "qr-scan");
 }

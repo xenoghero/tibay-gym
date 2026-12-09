@@ -34,18 +34,24 @@ export async function GET(request: Request) {
       query = query.startAfter(doc);
     }
     const rows = await query.limit(51).get(), page = rows.docs.slice(0, 50);
-    const charges = await Promise.all(page.map(async doc => {
-      const charge = doc.data();
-      const [paymentDoc, personDoc] = await Promise.all([
-        (charge.confirmedPaymentRequestId ?? charge.activePaymentRequestId) ? db.doc(`paymentRequests/${charge.confirmedPaymentRequestId ?? charge.activePaymentRequestId}`).get() : null,
-        db.doc(`persons/${charge.personId}`).get(),
-      ]);
-      const payment = paymentDoc?.data();
-      const review = payment?.receiptId ? (await db.doc(`receiptReviews/${payment.receiptId}`).get()).data() : null;
-      const person = personDoc.data() ?? (await db.doc(`unverifiedPersons/${charge.personId}`).get()).data();
+    // Two batched reads for the whole page instead of up to four sequential reads per row.
+    const rowsData = page.map(doc => doc.data()), paymentIds = rowsData.map(charge => charge.confirmedPaymentRequestId ?? charge.activePaymentRequestId ?? null);
+    const first = page.length ? await db.getAll(...rowsData.map(charge => db.doc(`persons/${charge.personId}`)),
+      ...paymentIds.flatMap(id => id ? [db.doc(`paymentRequests/${id}`)] : [])) : [];
+    let next = page.length;
+    const payments = paymentIds.map(id => id ? first[next++].data() : undefined);
+    const reviewIds = payments.flatMap(payment => payment?.receiptId ? [payment.receiptId as string] : []);
+    const missing = rowsData.filter((_, index) => !first[index].exists).map(charge => charge.personId as string);
+    const second = reviewIds.length + missing.length ? await db.getAll(...reviewIds.map(id => db.doc(`receiptReviews/${id}`)), ...missing.map(id => db.doc(`unverifiedPersons/${id}`))) : [];
+    const reviews = new Map(reviewIds.map((id, index) => [id, second[index].data()]));
+    const pendingNames = new Map(missing.map((id, index) => [id, second[reviewIds.length + index].data()?.name]));
+    const charges = page.map((doc, index) => {
+      const charge = rowsData[index], payment = payments[index];
+      const review = payment?.receiptId ? reviews.get(payment.receiptId) : null;
+      const person = { name: first[index].data()?.name ?? pendingNames.get(charge.personId) };
       return { ...charge, id: doc.id, customerName: person?.name ?? "Deleted customer", receiptId: payment?.receiptId ?? null, paymentMethod: payment?.method ?? null, paymentAccountSnapshot: payment?.paymentAccountSnapshot ?? null, paymentStatus: payment?.status ?? null,
         gcashReference: review?.confirmedReference ?? review?.extractedReference ?? payment?.gcashReferenceSnapshot ?? null };
-    }));
+    });
     return json({ charges, nextCursor: rows.size > 50 ? page.at(-1)!.id : null });
   });
 }

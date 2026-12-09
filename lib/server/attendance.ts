@@ -8,13 +8,14 @@ import { ENTRANCE_DEVICE_ID } from "@/lib/rfid/models";
 import { assertDeviceCurrent } from "./rfid/auth";
 import { ApiError } from "./rfid/http";
 import { canonicalUid, documentId, eventId } from "./rfid/validation";
-import { fingerprint, makeReceipt, readReceipt } from "./rfid/receipts";
+import { checkReceipt, fingerprint, makeReceipt, receiptRef } from "./rfid/receipts";
 import { reservation } from "./rfid/enrollment";
 import type { RegistrationFields } from "@/lib/registration";
 import { appendAudit } from "./audit";
 import { prepareDailyCharge } from "./daily-charges";
 import { registrationSettings } from "@/lib/registration-settings";
-import { prepareStartPackage } from "./coaching";
+import { approvedPackages, prepareStartPackage } from "./coaching";
+import type { ClientPackage } from "@/lib/coaching/catalog";
 import { addMonthVisit, type MonthVisits } from "@/lib/month-visits";
 
 export const RESCAN_WINDOW_MS = 3_000;
@@ -59,25 +60,36 @@ export async function scanAttendance(input: ScanRequest): Promise<ScanResult> {
   const generatedLogId = db.collection("attendanceLogs").doc().id;
   return db.runTransaction(async (tx) => {
     const now = Date.now();
+    const rfid = input.source === "rfid";
+    const receiptDoc = receiptRef(db, identity);
+    // One round trip for every document whose path is known before the card resolves.
+    const [receiptSnap, first, second] = await tx.getAll(receiptDoc, ...(rfid
+      ? [db.doc(`rfidDevices/${ENTRANCE_DEVICE_ID}`), db.doc(`rfidCards/${target}`)]
+      : [db.doc(`persons/${target}`), db.doc(`unverifiedPersons/${target}`)]));
     let device: RfidDevice | undefined;
-    if (input.source === "rfid") {
-      device = (await tx.get(db.doc(`rfidDevices/${ENTRANCE_DEVICE_ID}`))).data() as RfidDevice | undefined;
+    if (rfid) {
+      device = first.data() as RfidDevice | undefined;
       assertDeviceCurrent(input.request, device);
     }
-    const receipt = await readReceipt(tx, db, identity, digest, now);
+    const receipt = checkReceipt(receiptDoc, receiptSnap.data() as ScanResult | undefined, identity, digest, now);
     if (receipt.existing) return receipt.existing;
     const command = device ? await reservation(tx, db, device, now) : null;
-    let personId: string | null = input.source === "qr" ? target : null;
-    if (input.source === "rfid") {
-      const card = (await tx.get(db.doc(`rfidCards/${target}`))).data() as RfidCard | undefined;
+    let personId: string | null = rfid ? null : target;
+    if (rfid) {
+      const card = second.data() as RfidCard | undefined;
       personId = card ? documentId(card.personId) : null;
     }
     const officialRef = personId ? db.doc(`persons/${personId}`) : null;
-    const official = officialRef ? (await tx.get(officialRef)).data() as PersonData | undefined : undefined;
+    // The card's person, guard and approved packages share a second round trip.
+    const [rfidReads, approved] = await Promise.all([
+      rfid && personId ? tx.getAll(officialRef!, db.doc(`attendanceState/${personId}`)) : null,
+      personId && !(input.source === "qr" && input.guest) && !checkoutOnly ? tx.get(approvedPackages(db, personId)) : null,
+    ]);
+    const official = (rfid ? rfidReads?.[0] : first)?.data() as PersonData | undefined;
     // RFID can only resolve official profiles. QR also resolves pending profiles,
     // re-reading both namespaces inside the transaction to serialize approval.
-    const pendingRef = personId && input.source === "qr" ? db.doc(`unverifiedPersons/${personId}`) : null;
-    const pending = pendingRef ? (await tx.get(pendingRef)).data() as PersonData | undefined : undefined;
+    const pendingRef = personId && !rfid ? db.doc(`unverifiedPersons/${personId}`) : null;
+    const pending = pendingRef ? second.data() as PersonData | undefined : undefined;
     const guest = input.source === "qr" ? input.guest : undefined;
     const requireVerification = guest ? registrationSettings((await tx.get(db.doc("gymSettings/registration"))).data()).requireVerification : true;
     const unverified = !official && (!!pending || (!!guest && requireVerification));
@@ -96,7 +108,8 @@ export async function scanAttendance(input: ScanRequest): Promise<ScanResult> {
     const standing = person ? effectiveMemberStatusAt(person, now) : null;
     // An approved Coaching package starts at the first check-in; its membership month covers this visit.
     const packageStart = official && !checkoutOnly && official.deletingAt == null
-      ? await prepareStartPackage(tx, db, personId!, official, now, { logId: generatedLogId, actorId: input.source === "qr" ? `customer:${personId}` : `device:${ENTRANCE_DEVICE_ID}` }) : null;
+      ? await prepareStartPackage(tx, db, personId!, official, now, { logId: generatedLogId, actorId: input.source === "qr" ? `customer:${personId}` : `device:${ENTRANCE_DEVICE_ID}` },
+        approved?.docs.map(row => row.data() as ClientPackage)) : null;
     const coveredByPackage = !!packageStart?.covers(now);
     let rejection: RfidTapEvent["resultCode"] | null = null;
     if (command?.active) rejection = "enrollment-active";
@@ -121,7 +134,7 @@ export async function scanAttendance(input: ScanRequest): Promise<ScanResult> {
       return save(rejection, null, null);
     }
     const stateRef = db.doc(`${stateCollection}/${personId}`);
-    let state = (await tx.get(stateRef)).data() as AttendanceState | undefined;
+    let state = (rfidReads?.[1] ?? await tx.get(stateRef)).data() as AttendanceState | undefined;
     // Admin-created profiles have no private guard yet. Only bootstrap an
     // untouched profile after checking real history, inside this transaction.
     // A missing guard on an existing visitor must still fail closed.

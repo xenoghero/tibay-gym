@@ -30,15 +30,20 @@ export async function readPrivateImage(request: Request, lossless = false) {
     return await (lossless ? resized.png() : resized.webp({ quality: 85 })).toBuffer();
   } catch { throw new ApiError(400, "invalid-image"); }
 }
-/** The person's private profile photo as a no-store image response. Callers authorize first. */
-export async function profileImageResponse(personId: string) {
+/** The person's private profile photo. Callers authorize first.
+ * The browser may keep a copy but revalidates every use; an unchanged photo is a 304 without the download. */
+export async function profileImageResponse(personId: string, request: Request) {
   const db = adminDb();
   const person = (await db.doc(`persons/${personId}`).get()).data() ?? (await db.doc(`unverifiedPersons/${personId}`).get()).data();
   if (!person || person.deletingAt || !person.profileImagePath) throw new ApiError(404, "image-unavailable");
+  // Each upload gets a new storage path, so the path identifies this exact photo.
+  const etag = `"${createHash("sha256").update(person.profileImagePath).digest("base64url")}"`;
+  const headers = { "Content-Type": "image/webp", "Cache-Control": "private, no-cache", ETag: etag,
+    "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" };
+  if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
   const result = await supabaseAdmin().storage.from(PROFILE_BUCKET).download(person.profileImagePath);
   if (result.error) throw new ApiError(404, "image-unavailable");
-  return new Response(await result.data.arrayBuffer(), { headers: { "Content-Type": "image/webp", "Cache-Control": "private, no-store",
-    "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" } });
+  return new Response(await result.data.arrayBuffer(), { headers });
 }
 export async function saveProfileImage(personId: string, bytes: Buffer, rawOperationId: unknown, actorId: string) {
   let id: string;

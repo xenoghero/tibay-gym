@@ -113,7 +113,9 @@ export async function preparePurchase(tx: Transaction, db: Firestore, actorId: s
   let operation: string;
   try { operation = operationId(body.operationId); } catch { throw new ApiError(400, "invalid-operation-id"); }
   if (!isPaymentMethod(body.method)) throw new ApiError(400, "invalid-payment-method");
-  const settings = (await tx.get(db.doc("gymSettings/finance"))).data() as GymSettings | undefined;
+  const stateRef = db.doc(`membershipPurchaseState/${personId}`);
+  const [settingsDoc, stateDoc] = await tx.getAll(db.doc("gymSettings/finance"), stateRef);
+  const settings = settingsDoc.data() as GymSettings | undefined;
   if (!settings?.financialCutoverAt) throw new ApiError(409, "finance-not-enabled");
   let prior: { charge: Charge; requestId: string } | undefined;
   if (body.previousRequestId) {
@@ -142,7 +144,7 @@ export async function preparePurchase(tx: Transaction, db: Firestore, actorId: s
     category: basic.categorySnapshot as "student" | "regular", baseAmountMinor: basic.amountMinor, at: now }) : null;
   const quote = quoteFor(person, product, now, prior, voucher ?? undefined, newProfile ? "new-profile" : personId);
   if (body.quoteToken !== quote.quoteToken) throw new ApiError(409, "purchase-quote-changed");
-  const stateRef = db.doc(`membershipPurchaseState/${personId}`), state = (await tx.get(stateRef)).data();
+  const state = stateDoc.data();
   if (isMembership(quote.kind) && state?.activeRequestId) {
     const active = (await tx.get(db.doc(`paymentRequests/${state.activeRequestId}`))).data();
     if (active?.status === "pending") throw new ApiError(409, "pending-purchase-exists");
@@ -185,10 +187,11 @@ export async function submitPurchase(actorId: string, personId: string, body: Re
   try { operation = operationId(body.operationId); } catch { throw new ApiError(400, "invalid-operation-id"); }
   const db = adminDb(), operationRef = db.doc(`purchaseOperations/${operation}`), digest = hash([actorId, personId, body]);
   return db.runTransaction(async tx => {
-    const prior = (await tx.get(operationRef)).data();
+    const [operationDoc, officialDoc, pendingDoc] = await tx.getAll(operationRef, db.doc(`persons/${personId}`), db.doc(`unverifiedPersons/${personId}`));
+    const prior = operationDoc.data();
     if (prior) { if (prior.digest !== digest) throw new ApiError(409, "operation-conflict"); return prior.result; }
-    const official = (await tx.get(db.doc(`persons/${personId}`))).data() as Person | undefined;
-    const person = official ?? (await tx.get(db.doc(`unverifiedPersons/${personId}`))).data() as Person | undefined;
+    const official = officialDoc.data() as Person | undefined;
+    const person = official ?? pendingDoc.data() as Person | undefined;
     if (!person || person.deletingAt) throw new ApiError(409, "verified-profile-required");
     const staged = await preparePurchase(tx, db, actorId, personId, person, body);
     if (!official && !isCoaching(staged.kind)) throw new ApiError(409, "verified-profile-required");
@@ -202,10 +205,11 @@ function approvalPreview(payment: PaymentRequest, charge: Charge, person: Person
 export async function paymentReviewPreview(id: string) {
   const db = adminDb(), payment = (await db.doc(`paymentRequests/${documentId(id)}`).get()).data() as (PaymentRequest & { membershipSnapshot?: MembershipSnapshot }) | undefined;
   if (!payment) throw new ApiError(404, "payment-unavailable");
-  const charge = (await db.doc(`charges/${payment.chargeId}`).get()).data() as Charge;
-  const person = ((await db.doc(`persons/${payment.personId}`).get()).data() ?? (await db.doc(`unverifiedPersons/${payment.personId}`).get()).data()) as Person | undefined;
+  const [chargeDoc, officialDoc, pendingDoc, reviewDoc] = await db.getAll(db.doc(`charges/${payment.chargeId}`), db.doc(`persons/${payment.personId}`),
+    db.doc(`unverifiedPersons/${payment.personId}`), ...(payment.receiptId ? [db.doc(`receiptReviews/${payment.receiptId}`)] : []));
+  const charge = chargeDoc.data() as Charge, person = (officialDoc.data() ?? pendingDoc.data()) as Person | undefined;
   if (!charge || !person || person.deletingAt) throw new ApiError(409, "verified-profile-required");
-  const review = payment.receiptId ? (await db.doc(`receiptReviews/${payment.receiptId}`).get()).data() : undefined;
+  const review = reviewDoc?.data();
   const preview = approvalPreview(payment, charge, person, review, Date.now());
   return { ...preview, membershipChanged: payment.status === "pending" && preview.coverage !== null && hash(payment.membershipSnapshot) !== hash(snapshotMembership(person)),
     payment, charge, customer: { id: payment.personId, name: person.name, rateCategory: person.rateCategory }, receiptReview: review ?? null };

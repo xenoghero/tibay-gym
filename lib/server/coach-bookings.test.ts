@@ -79,6 +79,13 @@ it("adds walk-ins on past days up to 30 days back, and marks them right away", a
   expect(rows("sessionMarks/")[0]).toMatchObject({ bookingId: id, date: "2026-11-10", outcome: "done" });
 });
 
+it("still refuses a walk-in that overlaps another past session, without reading every booking since then", async () => {
+  await book({ date: "2026-11-10", start: H(7) });
+  expect(await result(await book({ date: "2026-11-10", start: H(7, 30) }))).toEqual([409, "time-taken"]);
+  // A session on another past day is outside the read span and can't block this one.
+  expect((await book({ date: "2026-11-11", start: H(7, 30) })).status).toBe(200);
+});
+
 it("lists the coach's own sessions with their plan and mark, and each client's next session", async () => {
   seedClient("c3", "coach1");
   await book({ start: H(16, 30), muscles: ["Chest"] });

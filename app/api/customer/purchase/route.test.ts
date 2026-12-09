@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ customer: vi.fn(), submit: vi.fn(), quote: vi.
 vi.mock("@/lib/server/customer-session", () => ({ requireCustomer: mocks.customer }));
 vi.mock("@/lib/server/purchases", () => ({ submitPurchase: mocks.submit, getPurchaseQuote: mocks.quote }));
 vi.mock("@/lib/server/payment-methods", () => ({ customerPaymentOptions: async () => ({ paymentRevision: 1, paymentAccounts: [] }) }));
-vi.mock("@/lib/server/receipt-store", () => ({ receiptsAvailable: async () => false, reconcileReceiptLink: vi.fn() }));
+vi.mock("@/lib/server/receipt-store", () => ({ receiptsOffered: async () => false, reconcileReceiptLink: vi.fn() }));
 import { GET, POST } from "./route";
 import { ApiError } from "@/lib/server/rfid/http";
 const request = (body: unknown) => new Request("https://test/api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

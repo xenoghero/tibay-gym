@@ -51,6 +51,27 @@
 .upload input::file-selector-button { border: 1px solid var(--rs-line); border-radius: 6px; background: var(--rs-panel); color: var(--rs-fg); padding: 10px 12px; margin: 0 10px 8px 0; cursor: pointer; font: inherit; }
 .upload p { margin: 8px 0 0; color: var(--rs-muted); font-size: 12px; line-height: 1.65; }
 .preview { width: 100%; max-height: 180px; object-fit: contain; border-radius: 6px; margin-bottom: 12px; }
+.photoCard { position: relative; margin-top: 24px; padding: 18px; border: 1px solid var(--rs-line); border-radius: 8px; background: var(--rs-panel); }
+.photoIntro { display: flex; align-items: center; gap: 14px; }
+.photoSlot { flex: none; display: grid; place-items: center; width: 68px; height: 68px; border: 2px dashed var(--rs-accent); border-radius: 50%; color: var(--rs-accent-text); cursor: pointer; overflow: hidden; }
+.photoSlot svg { width: 28px; height: 28px; }
+.photoSlot img { width: 100%; height: 100%; object-fit: cover; }
+.photoIntro h2 { margin: 0 0 4px; font: 800 26px/1 var(--font-barlow-condensed), sans-serif; text-transform: uppercase; }
+.photoIntro p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--rs-muted); }
+.photoInput { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.photoActions { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 16px; }
+.photoActions > label:only-child { grid-column: 1 / -1; }
+.photoCard :is(.photoPrimary, .photoSecondary) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 16px; border-radius: 7px; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.photoPrimary { border: 1px solid var(--rs-accent); background: var(--rs-accent); color: var(--rs-on-accent); }
+label.photoPrimary { margin-top: 16px; }
+.photoPrimary svg { width: 18px; height: 18px; }
+.photoPrimary:hover:not(:disabled) { background: #e7b900; border-color: #e7b900; }
+.photoPrimary:disabled { opacity: .6; cursor: wait; }
+.photoSecondary { border: 1px solid var(--rs-line); background: transparent; color: var(--rs-fg); }
+.photoSecondary:hover { border-color: var(--rs-muted); }
+.photoInput:focus-visible ~ .photoPrimary, .photoInput:focus-visible ~ .photoActions > label { outline: 2px solid var(--rs-accent); outline-offset: 3px; }
+.photoHint { margin: 10px 0 0; font-size: 12px; line-height: 1.6; color: var(--rs-muted); }
+.photoCard .disclosure { margin-top: 14px; }
 .uploadActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .uploadActions button { min-height: 44px; padding: 10px 14px; border: 1px solid var(--rs-line); border-radius: 6px; background: var(--rs-panel); color: var(--rs-fg); font-size: 12px; }
 .visitor { display: flex; gap: 10px; align-items: center; margin: 0 0 22px; min-width: 0; }

@@ -14,13 +14,20 @@ export async function GET(request: Request) {
     const cursor = params.get("cursor");
     if (cursor) { const doc = await db.doc(`paymentRequests/${documentId(cursor)}`).get(); if (!doc.exists) throw new ApiError(400, "invalid-cursor"); query = query.startAfter(doc); }
     const rows = await query.limit(51).get(), page = rows.docs.slice(0, 50);
-    const records = await Promise.all(page.map(async doc => {
-      const payment = doc.data(), charge = (await db.doc(`charges/${payment.chargeId}`).get()).data();
-      const person = (await db.doc(`persons/${payment.personId}`).get()).data() ?? (await db.doc(`unverifiedPersons/${payment.personId}`).get()).data();
-      const review = payment.receiptId ? (await db.doc(`receiptReviews/${payment.receiptId}`).get()).data() : null;
-      return { payment: { ...payment, id: doc.id }, charge, customer: { id: payment.personId, name: person?.name ?? "Deleted customer" },
+    // Two batched reads for the whole page instead of up to four sequential reads per row.
+    const payments = page.map(doc => doc.data()), reviewIds = payments.flatMap(payment => payment.receiptId ? [payment.receiptId] : []);
+    const first = page.length ? await db.getAll(...payments.flatMap(payment => [db.doc(`charges/${payment.chargeId}`), db.doc(`persons/${payment.personId}`)]),
+      ...reviewIds.map(id => db.doc(`receiptReviews/${id}`))) : [];
+    const missing = payments.filter((_, index) => !first[index * 2 + 1].exists).map(payment => payment.personId);
+    const pending = missing.length ? await db.getAll(...missing.map(id => db.doc(`unverifiedPersons/${id}`))) : [];
+    const reviews = new Map(reviewIds.map((id, index) => [id, first[page.length * 2 + index].data()]));
+    const pendingNames = new Map(missing.map((id, index) => [id, pending[index].data()?.name]));
+    const records = page.map((doc, index) => {
+      const payment = payments[index], charge = first[index * 2].data(), review = payment.receiptId ? reviews.get(payment.receiptId) : null;
+      const name = first[index * 2 + 1].data()?.name ?? pendingNames.get(payment.personId);
+      return { payment: { ...payment, id: doc.id }, charge, customer: { id: payment.personId, name: name ?? "Deleted customer" },
         gcashReference: review?.confirmedReference ?? review?.extractedReference ?? payment.gcashReferenceSnapshot ?? null };
-    }));
+    });
     return json({ records: records.filter(row => kind === "daily_session" ? row.charge?.kind === "daily_session" : row.charge?.kind !== "daily_session"), nextCursor: rows.size > 50 ? page.at(-1)!.id : null });
   });
 }

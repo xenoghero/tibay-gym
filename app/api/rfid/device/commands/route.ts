@@ -5,7 +5,7 @@ import { pollCommand } from "@/lib/server/rfid/enrollment";
 export const runtime = "nodejs";
 export async function GET(request: Request) {
   return handleApi(async () => {
-    await requireDevice(request);
-    return json(await pollCommand(request));
+    const { device } = await requireDevice(request);
+    return json(await pollCommand(request, device));
   }, "device-commands");
 }

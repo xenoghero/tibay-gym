@@ -54,9 +54,12 @@ type Member = { type?: unknown; status?: unknown; membershipExpiry?: Timestamp |
  * Reads only; `commit` writes. Starts at `firstUseAt`, or at the 15-day deadline when that already passed,
  * and adds one membership month after any membership already paid for.
  */
-export async function prepareStartPackage(tx: Transaction, db: Firestore, personId: string, person: Member, firstUseAt: number, via: { logId?: string; actorId: string }) {
-  const rows = await tx.get(db.collection("coachingPackages").where("personId", "==", personId).where("status", "==", "approved"));
-  const record = rows.docs[0]?.data() as ClientPackage | undefined;
+export const approvedPackages = (db: Firestore, personId: string) =>
+  db.collection("coachingPackages").where("personId", "==", personId).where("status", "==", "approved");
+/** `approved` skips the query when the caller already read this person's approved packages in the same transaction. */
+export async function prepareStartPackage(tx: Transaction, db: Firestore, personId: string, person: Member, firstUseAt: number, via: { logId?: string; actorId: string }, approved?: ClientPackage[]) {
+  approved ??= (await tx.get(approvedPackages(db, personId))).docs.map(row => row.data() as ClientPackage);
+  const record = approved[0];
   if (!record?.approvedAt) return null;
   const startedAt = packageStartAt(record.approvedAt, firstUseAt), coverage = membershipMonth(snapshotMembership(person), startedAt);
   const monthStartMs = Date.parse(`${coverage.startDate}T00:00:00+08:00`);

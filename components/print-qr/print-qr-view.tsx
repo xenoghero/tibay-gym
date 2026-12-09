@@ -26,6 +26,10 @@ const POSTERS = {
     label: "Personal training", url: "https://tibay-gym.vercel.app/coaching", image: "/qr/coaching-poster.png",
     description: "For the training area: anyone scans to sign up for personal training and pay for a package.", file: "tibay-gym-personal-training-qr",
   },
+  register: {
+    label: "Registration", url: "https://tibay-gym.vercel.app/register", image: "/qr/registration-poster.png",
+    description: "For sharing or posting anywhere: new people scan or open the link to create their gym profile before their first visit. No payment.", file: "tibay-gym-registration-qr",
+  },
 } as const;
 type PosterKind = keyof typeof POSTERS;
 
