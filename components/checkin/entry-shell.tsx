@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { PortalHeader } from "./portal-header";
+import { MemberPortalButton, PortalHeader } from "./portal-header";
 import portal from "./customer-access.module.css";
 import styles from "./entry.module.css";
 import { PromotionBanner } from "./promotion-banner";
@@ -14,7 +13,7 @@ export function EntryShell({ children, mode = "welcome", name, phone, amount, na
   const registering = mode === "register";
   return <main className={`${portal.portal} ${portal.memberPortal} ${portal.entryPortal} ${styles.page}`}>
     <PortalHeader label="Check-in desk" href={onWelcome ? "/checkin" : undefined} brandLabel="Tibay Gym welcome" onWelcome={onWelcome}>
-      {(mode === "welcome" || onWelcome) && <Link href="/customer" className={portal.backLink}>Member portal ↗</Link>}
+      {(mode === "welcome" || onWelcome) && <MemberPortalButton />}
     </PortalHeader>
     <div className={styles.workspace} data-mode={mode}>
       <section className={styles.content} aria-label={registering ? "Registration" : "Check-in desk"}>

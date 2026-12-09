@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { PortalHeader } from "./portal-header";
+import { MemberPortalButton, PortalHeader } from "./portal-header";
 import { PurchaseForm } from "@/components/people/purchase-form";
 import { TopUpPicker } from "./coaching-panel";
 import { TIME_SLOTS, WEEKDAYS, type CoachingPackage } from "@/lib/coaching/catalog";
@@ -100,7 +100,7 @@ export function CoachingSignup() {
   const schedule = `${form.weekdays.map(day => dayNames[day].slice(0, 3)).join(", ")} · ${TIME_SLOTS[form.timeSlot as keyof typeof TIME_SLOTS] ?? ""}`;
 
   return <main className={`${portal.portal} ${portal.memberPortal} ${styles.signup}`}>
-    <PortalHeader label="Personal training sign-up" href="/coaching" brandLabel="Tibay Gym personal training sign-up"><Link href="/customer" className={portal.backLink}>Members portal ↗</Link></PortalHeader>
+    <PortalHeader label="Personal training sign-up" href="/coaching" brandLabel="Tibay Gym personal training sign-up"><MemberPortalButton /></PortalHeader>
     <div className={portal.portalHeading}><h1>Personal training</h1></div>
     <ol className={styles.rail} aria-label="Sign-up steps">{STEPS.map((label, index) => {
       const n = index + 1, state = n < step || step === 4 ? "done" : n === step ? "current" : "upcoming";
